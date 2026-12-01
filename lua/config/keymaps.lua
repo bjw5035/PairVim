@@ -3,8 +3,9 @@
 -- Add any additional keymaps here
 
 -- 분할만 딱 두 개 키로 단순하게 (Space w 그룹은 분할/이동/창목록이 섞여있어 헷갈려서 분리)
--- 분할: 현재 파일은 새 창에 두고, 원래 창에는 다른 파일(직전에 보던 파일)을 보여 준다(VS Code의 "분할로 이동"과 같다).
--- 열린 파일이 하나뿐이면 같은 파일이 두 창에 보인다.
+-- 분할: 현재 파일은 새 창으로 "이동"하고, 원래 창 자리에는 다른 파일(직전에 보던 파일)을 보여 준다
+-- (VS Code의 "분할로 이동"과 같다). 보여줄 다른 파일이 없으면(이 창에 파일이 하나뿐이었으면)
+-- 복제해서 보여주지 않고, 원래 자리는 빈 화면으로 둔다 — 진짜로 "옮겨진" 것처럼 보이게.
 local function split_move(cmd)
   local cur = vim.api.nvim_get_current_buf()
   local cursor = vim.api.nvim_win_get_cursor(0)
@@ -24,12 +25,14 @@ local function split_move(cmd)
     end
   end
   vim.cmd(cmd)
+  vim.cmd("wincmd p")
   if other then
-    vim.cmd("wincmd p")
     vim.cmd("buffer " .. other)
-    require("config.pane-tabs").remove(vim.api.nvim_get_current_win(), cur)
-    vim.cmd("wincmd p")
+  else
+    vim.cmd("enew")
   end
+  require("config.pane-tabs").remove(vim.api.nvim_get_current_win(), cur)
+  vim.cmd("wincmd p")
   -- 새 창의 커서는 분할 직전 위치 그대로 둔다(자동 "마지막 위치 복원"이 끼어들어 움직이는 것을 막는다)
   pcall(vim.api.nvim_win_set_cursor, 0, cursor)
 end
@@ -46,12 +49,39 @@ vim.keymap.set("n", "<leader>\\", function()
   end
   local files = pt.file_wins()
   if #files > 1 then
-    -- 분할 창 닫기: 닫는 창의 탭은 사라지지 않고 포커스가 가는 이웃 파일 창으로 옮겨 간다.
-    local moved = pt.list(win)
+    -- 분할 창 닫기: 그 창의 탭들을 이웃 창으로 옮기지 않고 그대로 닫는다(VS Code가 창/그룹을 닫는 방식과 같다).
+    -- 저장 안 한 변경이 있으면(다른 창에 같은 버퍼가 안 떠 있을 때만) 먼저 물어본다.
+    local tabs = pt.list(win)
+    for _, b in ipairs(tabs) do
+      if vim.bo[b].modified then
+        local shown_elsewhere = false
+        for _, w in ipairs(vim.api.nvim_list_wins()) do
+          if w ~= win and vim.api.nvim_win_get_buf(w) == b then
+            shown_elsewhere = true
+            break
+          end
+        end
+        if not shown_elsewhere then
+          local ans = vim.fn.confirm(
+            ("저장하지 않은 변경이 있습니다: %s"):format(vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ":t")),
+            "&Save 저장\n&Discard 버리고 닫기\n&Cancel 취소",
+            3
+          )
+          if ans == 1 then
+            vim.api.nvim_buf_call(b, function() vim.cmd("write") end)
+          elseif ans ~= 2 then
+            return -- 취소: 아무것도 닫지 않는다
+          end
+        end
+      end
+    end
     vim.cmd("close")
-    local now = vim.api.nvim_get_current_win()
-    if pt.is_file_win(now) then
-      for _, b in ipairs(moved) do pt.add(now, b) end
+    for _, b in ipairs(tabs) do
+      local shown = false
+      for _, w in ipairs(vim.api.nvim_list_wins()) do
+        if vim.api.nvim_win_get_buf(w) == b then shown = true; break end
+      end
+      if not shown and vim.api.nvim_buf_is_valid(b) then pcall(vim.api.nvim_buf_delete, b, { force = true }) end
     end
   elseif #pt.list(win) > 1 then
     -- 파일 창은 하나, 탭이 여럿: 전부 닫지 않고 지금 탭만 닫는다.

@@ -112,6 +112,22 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 -- (저장 안 한 파일이 있으면 물어본다). 파일을 한 번도 연 적이 없거나 시작 직후(3초)에는 동작하지 않는다:
 -- `nvim .` 처럼 시작하는 중에 창이 정리되는 것을 "마지막 파일 창을 닫음"으로 오해해 종료를 시도하면 안 된다.
 local pairvim_start = vim.uv.now()
+local function pairvim_no_file_win_left()
+  local pt = require("config.pane-tabs")
+  local others = 0
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_win_get_config(w).relative == "" then
+      if pt.is_file_win(w) then return false end
+      local b = vim.api.nvim_win_get_buf(w)
+      local ft = vim.bo[b].filetype
+      local aux = vim.bo[b].buftype == "terminal" or ft:find("^snacks_picker") or ft == "snacks_layout_box"
+      if not aux then return false end -- 대시보드·도움말·기타 창이 있으면 그대로 둔다
+      others = others + 1
+    end
+  end
+  return others > 0
+end
+
 vim.api.nvim_create_autocmd("WinClosed", {
   group = vim.api.nvim_create_augroup("pairvim_quit_when_no_files", { clear = true }),
   callback = function()
@@ -119,19 +135,13 @@ vim.api.nvim_create_autocmd("WinClosed", {
       if vim.v.vim_did_enter ~= 1 or vim.g.SessionLoad ~= nil then return end
       if not vim.g.pairvim_had_file then return end
       if vim.uv.now() - pairvim_start < 3000 then return end
-      local pt = require("config.pane-tabs")
-      local others = 0
-      for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-        if vim.api.nvim_win_get_config(w).relative == "" then
-          if pt.is_file_win(w) then return end
-          local b = vim.api.nvim_win_get_buf(w)
-          local ft = vim.bo[b].filetype
-          local aux = vim.bo[b].buftype == "terminal" or ft:find("^snacks_picker") or ft == "snacks_layout_box"
-          if not aux then return end -- 대시보드·도움말·기타 창이 있으면 그대로 둔다
-          others = others + 1
-        end
-      end
-      if others > 0 then pcall(vim.cmd, "confirm qall") end
+      if not pairvim_no_file_win_left() then return end
+      -- Snacks 피커(gd 등)는 자기 창을 먼저 닫고, 그 다음 틱에 가서야 점프할 파일 창을 연다.
+      -- 지금 "파일 창이 없다"가 맞아도 한 틱 뒤에는 그 파일 창이 생겨 있을 수 있으므로,
+      -- 한 번 더 미뤄서 재확인한 뒤에만 실제로 종료한다(그사이에 다른 창이 또 닫히면 이 콜백도 다시 돌아 또 확인한다).
+      vim.schedule(function()
+        if pairvim_no_file_win_left() then pcall(vim.cmd, "confirm qall") end
+      end)
     end)
   end,
 })
