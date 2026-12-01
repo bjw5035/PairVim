@@ -142,25 +142,11 @@ return {
       -- 같은 파일을 그 패널에 이미 전달했으면 다시 보내지 않는다 — 안 그러면 패널과 편집 창을
       -- 왔다갔다 할 때마다, 또는 파일을 여러 개 스쳐 지나갈 때마다 입력창에 "@a @b @c ..."가
       -- 계속 쌓여서 질문하려던 내용 앞에 엉뚱한 파일들이 끼어들게 된다.
-      local last_file = nil
+      -- (추적 자체는 F7 셸도 같이 쓰는 term-util.lua 로 옮겼다.)
       local sent_for = {}
 
-      local function track_file(buf)
-        if vim.bo[buf].buftype ~= "" then return end
-        local name = vim.api.nvim_buf_get_name(buf)
-        if name == "" then return end
-        local ft = vim.bo[buf].filetype
-        if ft:find("^snacks_") or ft == "help" or ft == "qf" then return end
-        last_file = name
-      end
-      -- BufEnter만으로 충분하다(창을 옮기면 항상 같이 온다) — BufWinEnter까지 같이 걸면
-      -- 거의 매번 둘 다 불려서 같은 파일을 두 번 기록하는 중복만 생긴다.
-      vim.api.nvim_create_autocmd("BufEnter", {
-        callback = function(a) track_file(a.buf) end,
-      })
-
       local function attach_file(term, name)
-        name = name or last_file
+        name = name or term_util.last_file()
         if not name or sent_for[term] == name then return end
         if not term.job_id or term.job_id <= 0 then return end
         local rel = vim.fn.fnamemodify(name, ":~:.")

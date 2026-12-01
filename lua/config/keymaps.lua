@@ -151,18 +151,22 @@ local shell_term
 -- 이 플래그도 같이 리셋해서 "처음 여는 것"으로 되돌린다 - 안 그러면 다음 F7 이
 -- 전역 size 로 떨어져 똑같이 화면을 거의 다 차지하는 버그가 재발한다.
 local shell_sized = false
-local function shell_dir()
-  local f = vim.api.nvim_buf_get_name(0)
-  if f ~= "" and vim.bo.buftype == "" then
-    return vim.fn.fnamemodify(f, ":p:h")
-  end
-  return vim.fn.getcwd()
-end
 -- 대시보드 도킹 / 포커스 이동(둘 다 "Invalid terminal direction", E21 같은 오류를 막는다)은
 -- Space a c/x AI 패널과 공유한다 — lua/config/term-util.lua 참고.
 local term_util = require("config.term-util")
 local focus_main = term_util.focus_main
 local dock_dashboard = term_util.dock_dashboard
+local function shell_dir()
+  -- 포커스가 지금 파일 창에 있으면 그 파일 기준, AI 패널 등 터미널 안에서 F7 을 눌렀으면
+  -- (현재 버퍼가 파일이 아니므로) 마지막으로 보고 있던 실제 파일 기준으로 간다.
+  local f = vim.api.nvim_buf_get_name(0)
+  if f ~= "" and vim.bo.buftype == "" then
+    return vim.fn.fnamemodify(f, ":p:h")
+  end
+  local last = term_util.last_file()
+  if last then return vim.fn.fnamemodify(last, ":p:h") end
+  return vim.fn.getcwd()
+end
 local function get_shell()
   if not shell_term then
     local Terminal = require("toggleterm.terminal").Terminal

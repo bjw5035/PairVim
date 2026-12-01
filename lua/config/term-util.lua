@@ -68,6 +68,26 @@ function M.close_other_panels(except)
   end
 end
 
+-- 방금까지 보고 있던(=실제 편집 중인) 파일을 기억해 둔다. AI 패널의 "@파일 자동 첨부"와
+-- F7 셸의 "그 파일 폴더로 cd" 가 둘 다 필요로 해서 여기 하나로 모았다 — 패널(터미널) 창에
+-- 포커스가 있을 때는 vim.api.nvim_buf_get_name(0) 이 그 터미널 이름을 가리켜서 못 쓴다.
+local last_file
+local function track_file(buf)
+  if vim.bo[buf].buftype ~= "" then return end
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name == "" then return end
+  local ft = vim.bo[buf].filetype
+  if ft:find("^snacks_") or ft == "help" or ft == "qf" then return end
+  last_file = name
+end
+-- BufEnter만으로 충분하다(창을 옮기면 항상 같이 온다) — BufWinEnter까지 같이 걸면
+-- 거의 매번 둘 다 불려서 같은 파일을 두 번 기록하는 중복만 생긴다.
+vim.api.nvim_create_autocmd("BufEnter", {
+  callback = function(a) track_file(a.buf) end,
+})
+
+function M.last_file() return last_file end
+
 -- toggleterm 은 열 때 터미널 모드로 들어가는지(persist_mode/start_in_insert)를 자체적으로
 -- 처리하지만, 그 타이밍에 기대지 않고 열고 난 뒤 직접 한 번 더 보장한다 - 패널이 Normal
 -- 모드로 열리면 바로 타이핑했을 때 "E21: modifiable is off" 로 보인다(터미널 버퍼는 터미널
