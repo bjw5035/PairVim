@@ -51,4 +51,21 @@ function M.focus_main()
   end
 end
 
+-- toggleterm 은 "이미 열려 있는 터미널 창이 있으면" (direction 과 무관하게!) 새 터미널을
+-- 그 창 옆에 rightbelow vsplit 으로 붙여버린다(botright split 로 화면 전체 하단에 펴지
+-- 않는다). 그래서 AI 패널(세로)이 열려 있는 채로 F7 셸(가로)을 처음 열면 하단 가로 패널이
+-- 아니라 AI 패널 옆 좁은 세로 칸으로 열린다. 패널들을 서로 배타적으로 만들어 이걸 피한다:
+-- 하나를 열기 전에 다른 패널들을 먼저 닫는다.
+local panels = {}
+
+function M.register_panel(name, term)
+  panels[name] = term
+end
+
+function M.close_other_panels(except)
+  for name, term in pairs(panels) do
+    if name ~= except and term:is_open() then term:close() end
+  end
+end
+
 return M

@@ -80,25 +80,26 @@ return {
       })
 
       -- 대시보드 도킹 / 포커스 이동은 F7 셸 패널과 공유하는 lua/config/term-util.lua 로 옮겼다(중복 방지).
+      -- close_other_panels: toggleterm 은 이미 열린 터미널 창이 있으면(방향 무관) 새 터미널을
+      -- botright split 이 아니라 그 창 옆에 붙여버리므로, F7 셸이 열려 있으면 그 위에 Claude/Codex가
+      -- 좁은 칸으로 끼어 들어온다 - 열기 전에 서로(F7 포함) 먼저 닫아 둔다.
       local term_util = require("config.term-util")
       local dock_dashboard = term_util.dock_dashboard
       local focus_main = term_util.focus_main
+      term_util.register_panel("claude", claude)
+      term_util.register_panel("codex", codex)
 
       local function toggle_claude()
+        term_util.close_other_panels("claude")
         dock_dashboard()
         focus_main()
-        if codex:is_open() then
-          codex:close()
-        end
         claude:toggle()
       end
 
       local function toggle_codex()
+        term_util.close_other_panels("codex")
         dock_dashboard()
         focus_main()
-        if claude:is_open() then
-          claude:close()
-        end
         codex:toggle()
       end
 

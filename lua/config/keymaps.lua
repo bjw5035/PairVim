@@ -150,6 +150,11 @@ local function shell_dir()
   end
   return vim.fn.getcwd()
 end
+-- 대시보드 도킹 / 포커스 이동(둘 다 "Invalid terminal direction", E21 같은 오류를 막는다)은
+-- Space a c/x AI 패널과 공유한다 — lua/config/term-util.lua 참고.
+local term_util = require("config.term-util")
+local focus_main = term_util.focus_main
+local dock_dashboard = term_util.dock_dashboard
 local function get_shell()
   if not shell_term then
     local Terminal = require("toggleterm.terminal").Terminal
@@ -164,14 +169,10 @@ local function get_shell()
         vim.schedule(function() pcall(function() t:shutdown() end) end)
       end,
     })
+    term_util.register_panel("shell", shell_term)
   end
   return shell_term
 end
--- 대시보드 도킹 / 포커스 이동(둘 다 "Invalid terminal direction", E21 같은 오류를 막는다)은
--- Space a c/x AI 패널과 공유한다 — lua/config/term-util.lua 참고.
-local term_util = require("config.term-util")
-local focus_main = term_util.focus_main
-local dock_dashboard = term_util.dock_dashboard
 -- 처음 열 때는 toggleterm 전역 size(=AI 패널용 panel_size, 가로폭 기준 함수)가
 -- 잘못 적용돼 패널이 화면을 거의 다 차지하던 버그가 있어 16줄로 강제한다.
 -- 그 다음부터는 강제하지 않아서, 사용자가 직접 리사이즈(Ctrl-w +/-, 마우스 드래그)한
@@ -182,6 +183,7 @@ local function shell_toggle()
   local opening = not t:is_open()
   -- 포커스를 옮기기(dock_dashboard/focus_main) 전에, 지금 보던 파일 기준으로 먼저 계산해 둔다.
   local dir = opening and shell_dir() or nil
+  if opening then term_util.close_other_panels("shell") end
   dock_dashboard()
   focus_main()
   if opening and dir then
@@ -204,6 +206,7 @@ local function shell_run(cmd)
   local t = get_shell()
   if not t:is_open() then
     if not t.job_id then t.dir = dir end
+    term_util.close_other_panels("shell")
     dock_dashboard()
     focus_main()
     if shell_sized then
@@ -242,6 +245,9 @@ local function run_file()
     run_term = nil
     pcall(function() old:shutdown() end)
   end
+  term_util.close_other_panels("run")
+  dock_dashboard()
+  focus_main()
   local Terminal = require("toggleterm.terminal").Terminal
   local t
   t = Terminal:new({
@@ -263,6 +269,7 @@ local function run_file()
     on_exit = function() if run_term == t then run_term = nil end end,
   })
   run_term = t
+  term_util.register_panel("run", t)
   t:open()
 end
 vim.keymap.set("n", "<leader>tr", run_file, { desc = "현재 파일 실행 (python3)" })
