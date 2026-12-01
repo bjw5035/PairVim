@@ -179,9 +179,19 @@ local dock_dashboard = term_util.dock_dashboard
 local shell_sized = false
 local function shell_toggle()
   local t = get_shell()
-  if not t:is_open() and not t.job_id then t.dir = shell_dir() end
+  local opening = not t:is_open()
+  -- 포커스를 옮기기(dock_dashboard/focus_main) 전에, 지금 보던 파일 기준으로 먼저 계산해 둔다.
+  local dir = opening and shell_dir() or nil
   dock_dashboard()
   focus_main()
+  if opening and dir then
+    if t.job_id then
+      -- 이미 떠 있던 셸: 매번 그 파일 폴더로 이동한다(VS Code가 터미널을 열 때처럼).
+      t:send("cd " .. vim.fn.shellescape(dir))
+    else
+      t.dir = dir
+    end
+  end
   if shell_sized then
     t:toggle()
   else

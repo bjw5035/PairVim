@@ -101,6 +101,9 @@ local function pairvim_highlights()
   local folder = (ok and type(pal) == "table" and pal.rosewater) or "#f5e0dc"
   set(0, "Directory", { fg = folder })
   set(0, "MiniIconsAzure", { fg = folder })
+  -- 현재 줄 git blame: 기본이 너무 흐려서(Comment 톤) 잘 안 보인다 - 더 또렷한 회색으로.
+  local blame_fg = (ok and type(pal) == "table" and pal.overlay2) or "#9399b2"
+  set(0, "GitSignsCurrentLineBlame", { fg = blame_fg, italic = true })
 end
 vim.schedule(pairvim_highlights)
 vim.api.nvim_create_autocmd("ColorScheme", {
