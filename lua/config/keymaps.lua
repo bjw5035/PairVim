@@ -143,6 +143,14 @@ end
 --   Space t t  셸 패널 토글(현재 파일이 있는 폴더에서 시작)   Space t r / F5  현재 파이썬 파일 실행   Space t p  terraform plan
 --   Space t v  terraform validate   Space t f  terraform fmt   Space t a  terraform apply는 일부러 만들지 않았다
 local shell_term
+-- 처음 열 때는 toggleterm 전역 size(=AI 패널용 panel_size, 가로폭 기준 함수)가
+-- 잘못 적용돼 패널이 화면을 거의 다 차지하던 버그가 있어 16줄로 강제한다.
+-- 그 다음부터는 강제하지 않아서, 사용자가 직접 리사이즈(Ctrl-w +/-, 마우스 드래그)한
+-- 크기가 persist_size(toggleterm 기본 동작)로 세션 내내 유지된다.
+-- 셸이 exit 로 끝나 shell_term 이 다시 만들어지면, 새 터미널은 크기를 기억 못 하므로
+-- 이 플래그도 같이 리셋해서 "처음 여는 것"으로 되돌린다 - 안 그러면 다음 F7 이
+-- 전역 size 로 떨어져 똑같이 화면을 거의 다 차지하는 버그가 재발한다.
+local shell_sized = false
 local function shell_dir()
   local f = vim.api.nvim_buf_get_name(0)
   if f ~= "" and vim.bo.buftype == "" then
@@ -166,6 +174,7 @@ local function get_shell()
       on_exit = function(t)
         -- 셸이 끝나면(exit) 죽은 터미널 창이 남지 않게 정리하고, 다음 F7 가 새 셸을 연다
         shell_term = nil
+        shell_sized = false
         vim.schedule(function() pcall(function() t:shutdown() end) end)
       end,
     })
@@ -173,11 +182,6 @@ local function get_shell()
   end
   return shell_term
 end
--- 처음 열 때는 toggleterm 전역 size(=AI 패널용 panel_size, 가로폭 기준 함수)가
--- 잘못 적용돼 패널이 화면을 거의 다 차지하던 버그가 있어 16줄로 강제한다.
--- 그 다음부터는 강제하지 않아서, 사용자가 직접 리사이즈(Ctrl-w +/-, 마우스 드래그)한
--- 크기가 persist_size(toggleterm 기본 동작)로 세션 내내 유지된다.
-local shell_sized = false
 local function shell_toggle()
   local t = get_shell()
   local opening = not t:is_open()
@@ -200,6 +204,7 @@ local function shell_toggle()
     shell_sized = true
     t:toggle(16, "horizontal")
   end
+  if opening then term_util.ensure_terminal_insert(t) end
 end
 local function shell_run(cmd)
   local dir = shell_dir()
@@ -215,6 +220,7 @@ local function shell_run(cmd)
       shell_sized = true
       t:open(16, "horizontal")
     end
+    term_util.ensure_terminal_insert(t)
   end
   t:send("cd " .. vim.fn.shellescape(dir) .. " && " .. cmd)
 end
@@ -271,12 +277,15 @@ local function run_file()
   run_term = t
   term_util.register_panel("run", t)
   t:open()
+  term_util.ensure_terminal_insert(t)
 end
 vim.keymap.set("n", "<leader>tr", run_file, { desc = "현재 파일 실행 (python3)" })
 vim.keymap.set("n", "<F5>", run_file, { desc = "현재 파일 실행 (python3)" })
 vim.keymap.set("n", "<leader>tt", shell_toggle, { desc = "셸 패널 토글" })
-vim.keymap.set("t", "<F7>", function() if shell_term then shell_term:toggle() end end, { desc = "셸 패널 닫기" })
-vim.keymap.set("n", "<F7>", shell_toggle, { desc = "셸 패널 토글" })
+-- 터미널 모드에서도 똑같이 shell_toggle()을 거친다 - 예전엔 "t" 모드에서 shell_term:toggle()을
+-- 직접 불러서, Claude/Codex 패널 "안"(터미널 모드)에서 F7 을 누르면 다른 패널을 먼저 닫는
+-- close_other_panels 와 크기 강제 로직을 건너뛰어 레이아웃이 깨졌다(둘 다 열린 채로 남음).
+vim.keymap.set({ "n", "t" }, "<F7>", shell_toggle, { desc = "셸 패널 토글" })
 vim.keymap.set("n", "<leader>tp", function() shell_run("terraform plan") end, { desc = "terraform plan (이 파일 폴더)" })
 vim.keymap.set("n", "<leader>tv", function() shell_run("terraform validate") end, { desc = "terraform validate" })
 vim.keymap.set("n", "<leader>tf", function() shell_run("terraform fmt") end, { desc = "terraform fmt" })

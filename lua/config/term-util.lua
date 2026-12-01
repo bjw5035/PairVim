@@ -68,4 +68,17 @@ function M.close_other_panels(except)
   end
 end
 
+-- toggleterm 은 열 때 터미널 모드로 들어가는지(persist_mode/start_in_insert)를 자체적으로
+-- 처리하지만, 그 타이밍에 기대지 않고 열고 난 뒤 직접 한 번 더 보장한다 - 패널이 Normal
+-- 모드로 열리면 바로 타이핑했을 때 "E21: modifiable is off" 로 보인다(터미널 버퍼는 터미널
+-- 모드에서만 입력이 job 으로 가고, Normal 모드에서의 문자 입력은 진짜 버퍼 수정 시도라 막힌다).
+function M.ensure_terminal_insert(term)
+  vim.schedule(function()
+    if not term:is_open() then return end
+    if vim.api.nvim_get_current_win() ~= term.window then return end
+    local m = vim.fn.mode()
+    if m ~= "t" and m ~= "i" then vim.cmd("startinsert") end
+  end)
+end
+
 return M

@@ -90,17 +90,21 @@ return {
       term_util.register_panel("codex", codex)
 
       local function toggle_claude()
+        local opening = not claude:is_open()
         term_util.close_other_panels("claude")
         dock_dashboard()
         focus_main()
         claude:toggle()
+        if opening then term_util.ensure_terminal_insert(claude) end
       end
 
       local function toggle_codex()
+        local opening = not codex:is_open()
         term_util.close_other_panels("codex")
         dock_dashboard()
         focus_main()
         codex:toggle()
+        if opening then term_util.ensure_terminal_insert(codex) end
       end
 
       local function pick_ai()
