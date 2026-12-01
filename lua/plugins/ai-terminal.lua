@@ -145,14 +145,39 @@ return {
       -- (추적 자체는 F7 셸도 같이 쓰는 term-util.lua 로 옮겼다.)
       local sent_for = {}
 
+      -- 파일에 에러/경고가 있으면 "@파일" 뒤에 짧게 같이 붙여 보낸다 - 뭐가 문제인지 한 번 더
+      -- 설명 안 해도 AI가 바로 보게. 경고 이상만(힌트는 너무 흔해서 빼고), 최대 3개만 요약한다.
+      local function diag_summary(bufnr)
+        local diags = vim.diagnostic.get(bufnr, { severity = { min = vim.diagnostic.severity.WARN } })
+        if #diags == 0 then return nil end
+        table.sort(diags, function(a, b) return a.severity < b.severity end)
+        local errs, warns = 0, 0
+        for _, d in ipairs(diags) do
+          if d.severity == vim.diagnostic.severity.ERROR then errs = errs + 1 else warns = warns + 1 end
+        end
+        local parts = {}
+        for i = 1, math.min(3, #diags) do
+          local d = diags[i]
+          local msg = d.message:gsub("%s+", " ")
+          if #msg > 60 then msg = msg:sub(1, 57) .. "..." end
+          table.insert(parts, ("L%d: %s"):format(d.lnum + 1, msg))
+        end
+        local counts = {}
+        if errs > 0 then table.insert(counts, errs .. "개 에러") end
+        if warns > 0 then table.insert(counts, warns .. "개 경고") end
+        return ("(%s — %s)"):format(table.concat(counts, ", "), table.concat(parts, "; "))
+      end
+
       local function attach_file(term, name)
         name = name or term_util.last_file()
         if not name or sent_for[term] == name then return end
         if not term.job_id or term.job_id <= 0 then return end
         local rel = vim.fn.fnamemodify(name, ":~:.")
+        local bufnr = vim.fn.bufnr(name)
+        local diag = bufnr ~= -1 and diag_summary(bufnr) or nil
         -- 앞에 공백을 하나 둬서, 패널 입력창에 이미 커서/타이핑된 내용이 있어도 그 글자에
         -- "@file.lua"가 바로 이어붙지 않게 한다(빈 입력창이면 무해한 선행 공백만 남는다).
-        vim.fn.chansend(term.job_id, " @" .. rel .. " ")
+        vim.fn.chansend(term.job_id, " @" .. rel .. (diag and (" " .. diag) or "") .. " ")
         sent_for[term] = name
       end
 
