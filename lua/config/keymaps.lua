@@ -298,3 +298,22 @@ if ok_wk_t then
   wk_t.add({ { "<leader>t", group = "터미널/terraform", icon = { icon = "★", color = "yellow" } } })
 end
 
+-- 브랜치 생성: 종류(feat/chore) + Jira 티켓 번호 + 작업 내용을 물어서
+-- "git pull origin main && git checkout -b <종류>/<티켓>/<작업내용>" 을 셸 패널에서 실행한다.
+-- (회사에서 매번 손으로 치는 pull → checkout -b 조합, 브랜치 이름 규칙을 그대로 따른다)
+local function git_branch_new()
+  vim.ui.select({ "feat", "chore" }, { prompt = "브랜치 종류" }, function(kind)
+    if not kind then return end
+    vim.ui.input({ prompt = "Jira 티켓 번호 (예: GAS-12345)" }, function(ticket)
+      if not ticket or ticket == "" then return end
+      vim.ui.input({ prompt = "작업 내용 (예: add-chart-for-s3-bucket)" }, function(work)
+        if not work or work == "" then return end
+        local slug = work:gsub("%s+", "-"):lower()
+        local branch = kind .. "/" .. ticket .. "/" .. slug
+        shell_run("git pull origin main && git checkout -b " .. vim.fn.shellescape(branch))
+      end)
+    end)
+  end)
+end
+vim.keymap.set("n", "<leader>gb", git_branch_new, { desc = "브랜치 생성 (pull + checkout -b)" })
+

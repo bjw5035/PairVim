@@ -14,6 +14,8 @@ return {
           { "<leader>f", group = "파일/찾기", icon = STAR },
           { "<leader>g", group = "git" },
           { "<leader>gh", group = "변경 블록" },
+          { "<leader>gg", desc = "lazygit 열기", icon = STAR },
+          { "<leader>gb", desc = "브랜치 생성 (pull + checkout -b)", icon = STAR },
           { "<leader>m", group = "즐겨찾기(Harpoon)" },
           { "<leader>q", group = "종료/세션" },
           { "<leader>s", group = "검색" },
