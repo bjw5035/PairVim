@@ -263,6 +263,10 @@ return {
           vim.keymap.set("t", "<C-j>", [[<Cmd>wincmd j<CR>]], { buffer = 0, desc = "아래 창으로 이동" })
           vim.keymap.set("t", "<C-k>", [[<Cmd>wincmd k<CR>]], { buffer = 0, desc = "위 창으로 이동" })
           vim.keymap.set("t", "<C-l>", [[<Cmd>wincmd l<CR>]], { buffer = 0, desc = "오른쪽 창으로 이동" })
+          -- 마우스로 패널 안을 클릭하면(창 전환이 아니라 같은 창 안에서 클릭) BufEnter/WinEnter가
+          -- 안 터져서 노멀 모드로 남는다 - 클릭 위치로 커서는 가는데 타이핑이 안 먹힌다. 클릭 직후
+          -- 바로 입력 모드로 들어가게 한다.
+          vim.keymap.set("n", "<LeftRelease>", "<LeftRelease>i", { buffer = 0, desc = "클릭하면 바로 입력 모드" })
           -- 패널을 처음 열 때는(재진입이 아니라 새로 뜰 때) 아래 BufEnter/WinEnter 쪽이 아니라
           -- 여기서 한 번 붙여준다 — 처음 열릴 때는 버퍼가 term:// 이름을 갖기 전에 창 포커스가
           -- 먼저 옮겨져서 BufEnter/WinEnter(term://*) 쪽이 못 잡는다.
