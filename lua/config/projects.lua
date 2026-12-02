@@ -22,12 +22,16 @@ function M.pick()
       return
     end
     vim.cmd("cd " .. vim.fn.fnameescape(dir))
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<leader>ff", true, false, true), "m", false)
+    -- <leader>ff(Find Files Root Dir)는 "현재 버전 파일 기준으로 .git을 찾아 올라가는" 방식이라,
+    -- 방금 cd 하기 "전"에 보고 있던 파일(다른 레포일 수 있음)의 git 루트가 그대로 잡혀서 엉뚱한
+    -- 저장소를 검색하는 문제가 있었다. root 감지를 건너뛰고 방금 cd 한 cwd를 그대로 쓰게 한다.
+    LazyVim.pick("files", { root = false })()
   end)
 end
 
 function M.setup()
-  vim.keymap.set("n", "<leader>fp", M.pick, { desc = "프로젝트 전환" })
+  -- <leader>fp는 이미 LazyVim/snacks 기본 "Projects" 피커가 쓰고 있어서, 겹치지 않게 fP(대문자)로 둔다.
+  vim.keymap.set("n", "<leader>fP", M.pick, { desc = "프로젝트 전환 (직접 등록한 목록)" })
 end
 
 return M

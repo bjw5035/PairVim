@@ -152,7 +152,7 @@ vim.api.nvim_create_autocmd("WinClosed", {
 -- PairVim 관리 명령(:Pair)과 시작 시 업데이트 확인
 require("config.pair").setup()
 
--- 자주 쓰는 레포 전환 (<leader>fp)
+-- 자주 쓰는 레포 전환 (<leader>fP)
 require("config.projects").setup()
 
 -- variables.tf/outputs.tf를 새로 만들 때마다 매번 손으로 치던 기본 뼈대를 자동으로 채워 넣는다.
