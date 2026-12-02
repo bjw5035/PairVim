@@ -14,6 +14,7 @@ return {
           { "<leader>f", group = "파일/찾기", icon = STAR },
           { "<leader>g", group = "git" },
           { "<leader>gh", group = "변경 블록" },
+          { "<leader>m", group = "즐겨찾기(Harpoon)" },
           { "<leader>q", group = "종료/세션" },
           { "<leader>s", group = "검색" },
           { "<leader>u", group = "UI 토글" },
