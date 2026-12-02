@@ -56,3 +56,8 @@ vim.api.nvim_create_autocmd("WinLeave", {
   pattern = "term://*",
   callback = force_english,
 })
+
+-- <C-c>로 Insert 모드를 빠져나오면 InsertLeave가 안 터진다(Neovim 자체 동작, :help i_CTRL-C).
+-- <Esc>로 바꿔서 보내면 평소와 똑같이 InsertLeave를 거치게 된다. Insert 모드("i")에만 걸어서
+-- 터미널 모드("t") - SSH 등 원격 세션에 보내는 실제 Ctrl-C 신호 - 에는 전혀 영향 없다.
+vim.keymap.set("i", "<C-c>", "<Esc>", { desc = "Insert 모드 나가기 (InsertLeave 발생, IME 전환용)" })
