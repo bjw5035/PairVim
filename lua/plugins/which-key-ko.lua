@@ -35,6 +35,7 @@ return {
           { "<leader>L", desc = "업데이트 내역" },
           { "<leader>n", desc = "알림 히스토리" },
           { "<leader>S", desc = "스크래치 버퍼 선택" },
+          { "<leader>U", desc = "되돌리기 히스토리 (Undotree)" },
           { "<leader>,", desc = "버퍼 목록" },
           { "<leader>-", desc = "아래로 창 분할" },
           { "<leader>.", desc = "스크래치 버퍼 토글" },

@@ -151,3 +151,14 @@ vim.api.nvim_create_autocmd("WinClosed", {
 
 -- PairVim 관리 명령(:Pair)과 시작 시 업데이트 확인
 require("config.pair").setup()
+
+-- terraform apply/git pull 등으로 파일이 nvim 밖에서 바뀌어도, 포커스가 돌아오면 자동으로 다시 읽는다.
+-- 'autoread' 자체는 Vim 기본 이벤트(CursorHold/BufEnter 등)에서만 확인하므로, 터미널 포커스 복귀에서도
+-- 확실히 걸리도록 FocusGained/BufEnter에서 명시적으로 :checktime 한 번 더 호출해 보강한다.
+vim.o.autoread = true
+vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
+  group = vim.api.nvim_create_augroup("pairvim_autoread", { clear = true }),
+  callback = function()
+    if vim.bo.buftype == "" then vim.cmd("checktime") end
+  end,
+})
