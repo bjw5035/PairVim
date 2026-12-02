@@ -145,16 +145,14 @@ return {
       -- (추적 자체는 F7 셸도 같이 쓰는 term-util.lua 로 옮겼다.)
       local sent_for = {}
 
-      -- 파일에 에러/경고가 있으면 "@파일" 뒤에 짧게 같이 붙여 보낸다 - 뭐가 문제인지 한 번 더
-      -- 설명 안 해도 AI가 바로 보게. 경고 이상만(힌트는 너무 흔해서 빼고), 최대 3개만 요약한다.
+      -- 파일에 에러가 있으면 "@파일" 뒤에 짧게 같이 붙여 보낸다 - 뭐가 문제인지 한 번 더
+      -- 설명 안 해도 AI가 바로 보게. 에러만(최대 3개 요약).
+      -- 경고까지 포함했었는데, terraform의 "declared but not used" 같은 흔한 경고가 거의 모든
+      -- 파일에 끼어 있어서 패널을 열 때마다 안 쓸 내용이 자동으로 채워져 매번 지워야 했다
+      -- (실제로 멈추게 하는 건 에러 쪽이라 그것만 남긴다).
       local function diag_summary(bufnr)
-        local diags = vim.diagnostic.get(bufnr, { severity = { min = vim.diagnostic.severity.WARN } })
+        local diags = vim.diagnostic.get(bufnr, { severity = { min = vim.diagnostic.severity.ERROR } })
         if #diags == 0 then return nil end
-        table.sort(diags, function(a, b) return a.severity < b.severity end)
-        local errs, warns = 0, 0
-        for _, d in ipairs(diags) do
-          if d.severity == vim.diagnostic.severity.ERROR then errs = errs + 1 else warns = warns + 1 end
-        end
         local parts = {}
         for i = 1, math.min(3, #diags) do
           local d = diags[i]
@@ -162,10 +160,7 @@ return {
           if #msg > 60 then msg = msg:sub(1, 57) .. "..." end
           table.insert(parts, ("L%d: %s"):format(d.lnum + 1, msg))
         end
-        local counts = {}
-        if errs > 0 then table.insert(counts, errs .. "개 에러") end
-        if warns > 0 then table.insert(counts, warns .. "개 경고") end
-        return ("(%s — %s)"):format(table.concat(counts, ", "), table.concat(parts, "; "))
+        return ("(%d개 에러 — %s)"):format(#diags, table.concat(parts, "; "))
       end
 
       local function attach_file(term, name)
