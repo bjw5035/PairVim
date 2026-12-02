@@ -152,6 +152,9 @@ vim.api.nvim_create_autocmd("WinClosed", {
 -- PairVim 관리 명령(:Pair)과 시작 시 업데이트 확인
 require("config.pair").setup()
 
+-- 자주 쓰는 레포 전환 (<leader>fp)
+require("config.projects").setup()
+
 -- variables.tf/outputs.tf를 새로 만들 때마다 매번 손으로 치던 기본 뼈대를 자동으로 채워 넣는다.
 -- HCL 블록 모양은 테라폼 어디서나 똑같아서 회사별 관례(provider/backend 등)를 추측할 필요가 없다 -
 -- main.tf는 그런 추측이 필요해서 일부러 빼뒀다.

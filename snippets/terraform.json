@@ -1,0 +1,80 @@
+{
+  "resource block": {
+    "prefix": "resource",
+    "body": ["resource \"${1:type}\" \"${2:name}\" {", "  $0", "}"],
+    "description": "Generic resource block"
+  },
+  "data source block": {
+    "prefix": "data",
+    "body": ["data \"${1:type}\" \"${2:name}\" {", "  $0", "}"],
+    "description": "Generic data source block"
+  },
+  "module block": {
+    "prefix": "module",
+    "body": ["module \"${1:name}\" {", "  source = \"${2:./modules/}\"", "  $0", "}"],
+    "description": "Generic module block"
+  },
+  "dynamic block": {
+    "prefix": "dynamic",
+    "body": [
+      "dynamic \"${1:block_name}\" {",
+      "  for_each = ${2:var.items}",
+      "  content {",
+      "    $0",
+      "  }",
+      "}"
+    ],
+    "description": "dynamic block for repeated nested blocks"
+  },
+  "aws_instance": {
+    "prefix": "aws_instance",
+    "body": [
+      "resource \"aws_instance\" \"${1:name}\" {",
+      "  ami           = \"${2:ami-xxxxxxxx}\"",
+      "  instance_type = \"${3:t3.micro}\"",
+      "",
+      "  tags = {",
+      "    Name = \"${4:$1}\"",
+      "  }",
+      "  $0",
+      "}"
+    ],
+    "description": "AWS EC2 instance skeleton"
+  },
+  "aws_security_group": {
+    "prefix": "aws_security_group",
+    "body": [
+      "resource \"aws_security_group\" \"${1:name}\" {",
+      "  name        = \"${2:$1}\"",
+      "  description = \"${3:}\"",
+      "  vpc_id      = ${4:var.vpc_id}",
+      "",
+      "  ingress {",
+      "    from_port   = ${5:443}",
+      "    to_port     = ${6:443}",
+      "    protocol    = \"tcp\"",
+      "    cidr_blocks = [${7:\"10.0.0.0/8\"}]",
+      "  }",
+      "",
+      "  egress {",
+      "    from_port   = 0",
+      "    to_port     = 0",
+      "    protocol    = \"-1\"",
+      "    cidr_blocks = [\"0.0.0.0/0\"]",
+      "  }",
+      "  $0",
+      "}"
+    ],
+    "description": "AWS security group skeleton with one ingress rule"
+  },
+  "aws_s3_bucket": {
+    "prefix": "aws_s3_bucket",
+    "body": [
+      "resource \"aws_s3_bucket\" \"${1:name}\" {",
+      "  bucket = \"${2:$1}\"",
+      "  $0",
+      "}"
+    ],
+    "description": "AWS S3 bucket skeleton"
+  }
+}

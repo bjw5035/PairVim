@@ -1,0 +1,8 @@
+{
+  "name": "pairvim-snippets",
+  "contributes": {
+    "snippets": [
+      { "language": "terraform", "path": "./terraform.json" }
+    ]
+  }
+}
