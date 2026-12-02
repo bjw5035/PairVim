@@ -152,6 +152,26 @@ vim.api.nvim_create_autocmd("WinClosed", {
 -- PairVim 관리 명령(:Pair)과 시작 시 업데이트 확인
 require("config.pair").setup()
 
+-- variables.tf/outputs.tf를 새로 만들 때마다 매번 손으로 치던 기본 뼈대를 자동으로 채워 넣는다.
+-- HCL 블록 모양은 테라폼 어디서나 똑같아서 회사별 관례(provider/backend 등)를 추측할 필요가 없다 -
+-- main.tf는 그런 추측이 필요해서 일부러 빼뒀다.
+vim.api.nvim_create_autocmd("BufNewFile", {
+  group = vim.api.nvim_create_augroup("pairvim_tf_templates", { clear = true }),
+  pattern = { "variables.tf", "outputs.tf" },
+  callback = function(ev)
+    if vim.api.nvim_buf_line_count(ev.buf) > 1 then return end
+    local is_var = ev.file:match("variables%.tf$") ~= nil
+    local tmpl = is_var
+        and { 'variable "name" {', '  description = ""', '  type        = string', '}', "" }
+      or { 'output "name" {', '  description = ""', '  value       = ', "}", "" }
+    vim.api.nvim_buf_set_lines(ev.buf, 0, -1, false, tmpl)
+    vim.api.nvim_win_set_cursor(0, { 1, 10 })
+    -- Select 모드(<C-g>)로 바꿔서, 그냥 이어서 타이핑하면 "name"이 바로 지워지고 입력한 이름으로
+    -- 바뀌게 한다(Visual 모드로만 두면 c를 눌러야 해서 스니펫처럼 바로 타이핑이 안 된다).
+    vim.cmd("normal! viw" .. vim.api.nvim_replace_termcodes("<C-g>", true, false, true))
+  end,
+})
+
 -- terraform apply/git pull 등으로 파일이 nvim 밖에서 바뀌어도, 포커스가 돌아오면 자동으로 다시 읽는다.
 -- 'autoread' 자체는 Vim 기본 이벤트(CursorHold/BufEnter 등)에서만 확인하므로, 터미널 포커스 복귀에서도
 -- 확실히 걸리도록 FocusGained/BufEnter에서 명시적으로 :checktime 한 번 더 호출해 보강한다.
