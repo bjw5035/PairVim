@@ -41,7 +41,18 @@ local function force_english()
   vim.fn.jobstart({ path, EN_US }, { detach = true })
 end
 
+local group = vim.api.nvim_create_augroup("pairvim_ime_english", { clear = true })
+
 vim.api.nvim_create_autocmd({ "VimEnter", "InsertLeave" }, {
-  group = vim.api.nvim_create_augroup("pairvim_ime_english", { clear = true }),
+  group = group,
+  callback = force_english,
+})
+
+-- AI 패널(Claude/Codex 터미널)에서 한글로 채팅하다가 <C-h/j/k/l>로 다른 창으로 바로 넘어가면,
+-- Terminal 모드("t")에서 Normal 모드("i")를 거치지 않고 창만 바뀌므로 InsertLeave가 안 터져서
+-- 한/영 전환이 안 됐다. 터미널 창을 "나갈 때"(이동 방법과 무관하게) 항상 영문으로 되돌린다.
+vim.api.nvim_create_autocmd("WinLeave", {
+  group = group,
+  pattern = "term://*",
   callback = force_english,
 })
