@@ -63,12 +63,30 @@ return {
         return "{ git rev-parse --is-inside-work-tree >/dev/null 2>&1 && " .. bin .. " '" .. analyze_prompt .. "'; } || " .. bin
       end
 
+      -- Claude/Codex 둘 다 자기 터미널 안에 직접 글자를 그려서, "내 질문/AI 답변" 줄 색은 그
+      -- 프로그램 자신이 정한다(nvim 쪽에서 메시지별로 바꿀 수 있는 지점이 없다 - Codex 쪽은 직접
+      -- 물어봐서 "코드 블럭/변경 색만 /theme로 바꿀 수 있고, 메시지별 배경색은 소스를 고쳐 빌드해야
+      -- 한다"고 확인함). 대신 nvim이 확실히 해 줄 수 있는 건 "지금 Claude 패널인지 Codex 패널인지"
+      -- 한눈에 구분되게 하는 것 - 패널 맨 위에 색 있는 이름표(winbar)를 붙인다.
+      local function set_panel_bar_hls()
+        vim.api.nvim_set_hl(0, "PairVimClaudeBar", { fg = "#1a1a1a", bg = "#D97757", bold = true })
+        vim.api.nvim_set_hl(0, "PairVimCodexBar", { fg = "#1a1a1a", bg = "#10A37F", bold = true })
+      end
+      set_panel_bar_hls()
+      vim.api.nvim_create_autocmd("ColorScheme", {
+        group = vim.api.nvim_create_augroup("pairvim_ai_panel_bars", { clear = true }),
+        callback = set_panel_bar_hls,
+      })
+
       local claude = Terminal:new({
         cmd = "claude --continue || " .. fresh_cmd("claude"),
         direction = "vertical",
         size = panel_size,
         close_on_exit = false,
         start_in_insert = true,
+        on_open = function(term)
+          vim.wo[term.window].winbar = "%#PairVimClaudeBar#  󰚩 Claude Code  %*"
+        end,
       })
 
       local codex = Terminal:new({
@@ -77,6 +95,9 @@ return {
         size = panel_size,
         close_on_exit = false,
         start_in_insert = true,
+        on_open = function(term)
+          vim.wo[term.window].winbar = "%#PairVimCodexBar#  󰛩 Codex  %*"
+        end,
       })
 
       -- 대시보드 도킹 / 포커스 이동은 F7 셸 패널과 공유하는 lua/config/term-util.lua 로 옮겼다(중복 방지).
