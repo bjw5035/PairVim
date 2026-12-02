@@ -53,6 +53,7 @@ return {
       -- 전역 npm 설정(npm config)은 바꾸지 않고, 설치 명령에만 --prefix 를 지정한다
       ensure_cli("codex", { "npm", "install", "-g", "--prefix", npm_prefix, "@openai/codex" })
       ensure_cli("claude", { "npm", "install", "-g", "--prefix", npm_prefix, "@anthropic-ai/claude-code" })
+      ensure_cli("gemini", { "npm", "install", "-g", "--prefix", npm_prefix, "@google/gemini-cli" })
 
       local Terminal = require("toggleterm.terminal").Terminal
 
@@ -71,6 +72,7 @@ return {
       local function set_panel_bar_hls()
         vim.api.nvim_set_hl(0, "PairVimClaudeBar", { fg = "#1a1a1a", bg = "#D97757", bold = true })
         vim.api.nvim_set_hl(0, "PairVimCodexBar", { fg = "#1a1a1a", bg = "#10A37F", bold = true })
+        vim.api.nvim_set_hl(0, "PairVimGeminiBar", { fg = "#1a1a1a", bg = "#4285F4", bold = true })
       end
       set_panel_bar_hls()
       vim.api.nvim_create_autocmd("ColorScheme", {
@@ -100,6 +102,17 @@ return {
         end,
       })
 
+      local gemini = Terminal:new({
+        cmd = "gemini --resume || " .. fresh_cmd("gemini"),
+        direction = "vertical",
+        size = panel_size,
+        close_on_exit = false,
+        start_in_insert = true,
+        on_open = function(term)
+          vim.wo[term.window].winbar = "%#PairVimGeminiBar#  ✦ Gemini  %*"
+        end,
+      })
+
       -- 대시보드 도킹 / 포커스 이동은 F7 셸 패널과 공유하는 lua/config/term-util.lua 로 옮겼다(중복 방지).
       -- close_other_panels: toggleterm 은 이미 열린 터미널 창이 있으면(방향 무관) 새 터미널을
       -- botright split 이 아니라 그 창 옆에 붙여버리므로, F7 셸이 열려 있으면 그 위에 Claude/Codex가
@@ -109,6 +122,7 @@ return {
       local focus_main = term_util.focus_main
       term_util.register_panel("claude", claude)
       term_util.register_panel("codex", codex)
+      term_util.register_panel("gemini", gemini)
 
       local function toggle_claude()
         local opening = not claude:is_open()
@@ -128,12 +142,23 @@ return {
         if opening then term_util.ensure_terminal_insert(codex) end
       end
 
+      local function toggle_gemini()
+        local opening = not gemini:is_open()
+        term_util.close_other_panels("gemini")
+        dock_dashboard()
+        focus_main()
+        gemini:toggle()
+        if opening then term_util.ensure_terminal_insert(gemini) end
+      end
+
       local function pick_ai()
-        vim.ui.select({ "Claude Code", "Codex" }, { prompt = "AI 도구 선택" }, function(choice)
+        vim.ui.select({ "Claude Code", "Codex", "Gemini" }, { prompt = "AI 도구 선택" }, function(choice)
           if choice == "Claude Code" then
             toggle_claude()
           elseif choice == "Codex" then
             toggle_codex()
+          elseif choice == "Gemini" then
+            toggle_gemini()
           end
         end)
       end
@@ -145,16 +170,18 @@ return {
 
       -- 터미널 모드에서는 <leader>(스페이스)를 매핑하지 않는다: 스페이스를 칠 때마다 다음 키를 기다려
       -- 입력이 지연되고, " ac" 같은 글자를 치면 패널이 토글된다. 터미널 안에서는 F2만 쓴다.
-      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex)" })
-      -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽(Claude/Codex)만 닫고, 다시 열 때는 F2 또는 Space a c/x.
+      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Gemini)" })
+      -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽만 닫고, 다시 열 때는 F2 또는 Space a c/x/g.
       local function close_ai()
         if claude:is_open() then claude:close() end
         if codex:is_open() then codex:close() end
+        if gemini:is_open() then gemini:close() end
       end
-      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex)" })
-      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex)" })
+      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Gemini)" })
+      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Gemini)" })
       vim.keymap.set("n", "<leader>ac", toggle_claude, { desc = "Claude Code 패널 토글" })
       vim.keymap.set("n", "<leader>ax", toggle_codex, { desc = "Codex 패널 토글" })
+      vim.keymap.set("n", "<leader>ag", toggle_gemini, { desc = "Gemini 패널 토글" })
 
       -- VS Code처럼 "지금 보는 파일"을 AI가 자동으로 알지는 못하지만, claude/codex CLI 모두
       -- "@경로" 를 입력창에 쓰면 그 파일을 읽어서 컨텍스트에 넣는 기능이 있다.
@@ -197,6 +224,17 @@ return {
         sent_for[term] = name
       end
 
+      -- 어느 패널(claude/codex/gemini) 버퍼인지 보고 그 패널에만 @파일을 붙인다.
+      local function attach_for_buf(buf)
+        if buf == claude.bufnr then
+          attach_file(claude)
+        elseif buf == codex.bufnr then
+          attach_file(codex)
+        elseif buf == gemini.bufnr then
+          attach_file(gemini)
+        end
+      end
+
       -- 수동으로 즉시 전달하고 싶을 때(같은 파일을 다시 언급하고 싶을 때 등)를 위한 단축키는 남겨둔다.
       local function send_file_to_ai()
         local name = vim.api.nvim_buf_get_name(0)
@@ -204,9 +242,9 @@ return {
           vim.notify("파일이 아닌 창입니다.", vim.log.levels.WARN, { title = "PairVim" })
           return
         end
-        local term = claude:is_open() and claude or (codex:is_open() and codex or nil)
+        local term = claude:is_open() and claude or (codex:is_open() and codex or (gemini:is_open() and gemini or nil))
         if not term then
-          vim.notify("AI 패널이 열려 있지 않습니다. F2 또는 Space a c/x 로 먼저 여세요.", vim.log.levels.WARN, { title = "PairVim" })
+          vim.notify("AI 패널이 열려 있지 않습니다. F2 또는 Space a c/x/g 로 먼저 여세요.", vim.log.levels.WARN, { title = "PairVim" })
           return
         end
         sent_for[term] = nil -- 수동 호출은 같은 파일이어도 강제로 다시 보낸다
@@ -233,11 +271,7 @@ return {
           -- 한 틱 뒤로 미뤄서 termopen()이 다 끝난 뒤에 읽는다.
           local buf = vim.api.nvim_get_current_buf()
           vim.schedule(function()
-            if buf == claude.bufnr then
-              attach_file(claude)
-            elseif buf == codex.bufnr then
-              attach_file(codex)
-            end
+            attach_for_buf(buf)
           end)
         end,
       })
@@ -251,12 +285,7 @@ return {
             -- 이벤트 안에서 바로 호출하면 창 이동 명령이 끝나면서 무시되므로 다음 틱에 실행한다
             vim.schedule(function()
               if vim.bo.buftype ~= "terminal" then return end
-              local buf = vim.api.nvim_get_current_buf()
-              if buf == claude.bufnr then
-                attach_file(claude)
-              elseif buf == codex.bufnr then
-                attach_file(codex)
-              end
+              attach_for_buf(vim.api.nvim_get_current_buf())
               if vim.fn.mode() == "n" then
                 vim.cmd("startinsert")
               end
