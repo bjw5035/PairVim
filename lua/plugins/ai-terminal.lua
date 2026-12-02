@@ -23,13 +23,19 @@ return {
       if not string.find(vim.env.PATH or "", npm_bin, 1, true) then
         vim.env.PATH = npm_bin .. ":" .. (vim.env.PATH or "")
       end
+      -- agy(Antigravity CLI)는 npm이 아니라 공식 설치 스크립트가 ~/.local/bin 에 받아 둔다
+      local local_bin = vim.fn.expand("~/.local/bin")
+      if not string.find(vim.env.PATH or "", local_bin, 1, true) then
+        vim.env.PATH = local_bin .. ":" .. (vim.env.PATH or "")
+      end
 
       -- 새 머신에서 이 설정을 받아 nvim을 처음 켰을 때, CLI가 없으면 자동으로 설치
       local function ensure_cli(bin, install_cmd)
         if vim.fn.executable(bin) == 1 then
           return
         end
-        if vim.fn.executable("npm") ~= 1 then
+        -- npm 설치일 때만 npm 유무를 확인한다 (agy는 curl|bash 스크립트라 npm이 필요 없다)
+        if install_cmd[1] == "npm" and vim.fn.executable("npm") ~= 1 then
           vim.notify(bin .. " CLI 자동 설치를 건너뜁니다: npm이 없습니다(node/npm 설치 후 다시 열어주세요)", vim.log.levels.WARN)
           return
         end
@@ -53,7 +59,10 @@ return {
       -- 전역 npm 설정(npm config)은 바꾸지 않고, 설치 명령에만 --prefix 를 지정한다
       ensure_cli("codex", { "npm", "install", "-g", "--prefix", npm_prefix, "@openai/codex" })
       ensure_cli("claude", { "npm", "install", "-g", "--prefix", npm_prefix, "@anthropic-ai/claude-code" })
-      ensure_cli("gemini", { "npm", "install", "-g", "--prefix", npm_prefix, "@google/gemini-cli" })
+      -- Gemini CLI는 2026-06-18부터 개인/AI Pro·Ultra 계정 로그인을 막아서(구글 공식 발표),
+      -- 구글이 유도하는 후속 제품인 Antigravity CLI(agy)로 바꿨다. npm 패키지가 없고 공식 설치
+      -- 스크립트(curl | bash)로만 설치된다.
+      ensure_cli("agy", { "bash", "-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash" })
 
       local Terminal = require("toggleterm.terminal").Terminal
 
@@ -72,7 +81,7 @@ return {
       local function set_panel_bar_hls()
         vim.api.nvim_set_hl(0, "PairVimClaudeBar", { fg = "#1a1a1a", bg = "#D97757", bold = true })
         vim.api.nvim_set_hl(0, "PairVimCodexBar", { fg = "#1a1a1a", bg = "#10A37F", bold = true })
-        vim.api.nvim_set_hl(0, "PairVimGeminiBar", { fg = "#1a1a1a", bg = "#4285F4", bold = true })
+        vim.api.nvim_set_hl(0, "PairVimAgyBar", { fg = "#1a1a1a", bg = "#4285F4", bold = true })
       end
       set_panel_bar_hls()
       vim.api.nvim_create_autocmd("ColorScheme", {
@@ -102,14 +111,14 @@ return {
         end,
       })
 
-      local gemini = Terminal:new({
-        cmd = "gemini --resume || " .. fresh_cmd("gemini"),
+      local agy = Terminal:new({
+        cmd = "agy -c || " .. fresh_cmd("agy"),
         direction = "vertical",
         size = panel_size,
         close_on_exit = false,
         start_in_insert = true,
         on_open = function(term)
-          vim.wo[term.window].winbar = "%#PairVimGeminiBar#  ✦ Gemini  %*"
+          vim.wo[term.window].winbar = "%#PairVimAgyBar#  ✦ Antigravity  %*"
         end,
       })
 
@@ -122,7 +131,7 @@ return {
       local focus_main = term_util.focus_main
       term_util.register_panel("claude", claude)
       term_util.register_panel("codex", codex)
-      term_util.register_panel("gemini", gemini)
+      term_util.register_panel("agy", agy)
 
       local function toggle_claude()
         local opening = not claude:is_open()
@@ -142,23 +151,23 @@ return {
         if opening then term_util.ensure_terminal_insert(codex) end
       end
 
-      local function toggle_gemini()
-        local opening = not gemini:is_open()
-        term_util.close_other_panels("gemini")
+      local function toggle_agy()
+        local opening = not agy:is_open()
+        term_util.close_other_panels("agy")
         dock_dashboard()
         focus_main()
-        gemini:toggle()
-        if opening then term_util.ensure_terminal_insert(gemini) end
+        agy:toggle()
+        if opening then term_util.ensure_terminal_insert(agy) end
       end
 
       local function pick_ai()
-        vim.ui.select({ "Claude Code", "Codex", "Gemini" }, { prompt = "AI 도구 선택" }, function(choice)
+        vim.ui.select({ "Claude Code", "Codex", "Antigravity" }, { prompt = "AI 도구 선택" }, function(choice)
           if choice == "Claude Code" then
             toggle_claude()
           elseif choice == "Codex" then
             toggle_codex()
-          elseif choice == "Gemini" then
-            toggle_gemini()
+          elseif choice == "Antigravity" then
+            toggle_agy()
           end
         end)
       end
@@ -170,18 +179,18 @@ return {
 
       -- 터미널 모드에서는 <leader>(스페이스)를 매핑하지 않는다: 스페이스를 칠 때마다 다음 키를 기다려
       -- 입력이 지연되고, " ac" 같은 글자를 치면 패널이 토글된다. 터미널 안에서는 F2만 쓴다.
-      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Gemini)" })
+      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity)" })
       -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽만 닫고, 다시 열 때는 F2 또는 Space a c/x/g.
       local function close_ai()
         if claude:is_open() then claude:close() end
         if codex:is_open() then codex:close() end
-        if gemini:is_open() then gemini:close() end
+        if agy:is_open() then agy:close() end
       end
-      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Gemini)" })
-      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Gemini)" })
+      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Antigravity)" })
+      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity)" })
       vim.keymap.set("n", "<leader>ac", toggle_claude, { desc = "Claude Code 패널 토글" })
       vim.keymap.set("n", "<leader>ax", toggle_codex, { desc = "Codex 패널 토글" })
-      vim.keymap.set("n", "<leader>ag", toggle_gemini, { desc = "Gemini 패널 토글" })
+      vim.keymap.set("n", "<leader>ag", toggle_agy, { desc = "Antigravity 패널 토글" })
 
       -- VS Code처럼 "지금 보는 파일"을 AI가 자동으로 알지는 못하지만, claude/codex CLI 모두
       -- "@경로" 를 입력창에 쓰면 그 파일을 읽어서 컨텍스트에 넣는 기능이 있다.
@@ -224,14 +233,14 @@ return {
         sent_for[term] = name
       end
 
-      -- 어느 패널(claude/codex/gemini) 버퍼인지 보고 그 패널에만 @파일을 붙인다.
+      -- 어느 패널(claude/codex/agy) 버퍼인지 보고 그 패널에만 @파일을 붙인다.
       local function attach_for_buf(buf)
         if buf == claude.bufnr then
           attach_file(claude)
         elseif buf == codex.bufnr then
           attach_file(codex)
-        elseif buf == gemini.bufnr then
-          attach_file(gemini)
+        elseif buf == agy.bufnr then
+          attach_file(agy)
         end
       end
 
@@ -242,7 +251,7 @@ return {
           vim.notify("파일이 아닌 창입니다.", vim.log.levels.WARN, { title = "PairVim" })
           return
         end
-        local term = claude:is_open() and claude or (codex:is_open() and codex or (gemini:is_open() and gemini or nil))
+        local term = claude:is_open() and claude or (codex:is_open() and codex or (agy:is_open() and agy or nil))
         if not term then
           vim.notify("AI 패널이 열려 있지 않습니다. F2 또는 Space a c/x/g 로 먼저 여세요.", vim.log.levels.WARN, { title = "PairVim" })
           return
