@@ -191,11 +191,25 @@ return {
       vim.keymap.set("n", "<leader>ac", toggle_claude, { desc = "Claude Code 패널 토글" })
       vim.keymap.set("n", "<leader>ax", toggle_codex, { desc = "Codex 패널 토글" })
       vim.keymap.set("n", "<leader>ag", toggle_agy, { desc = "Antigravity 패널 토글" })
-      -- 패널 "안"(터미널 모드)에 있을 때도 F2+선택 2단계 없이 바로 다른 도구로 한 번에 전환한다.
-      -- F5(파이썬 실행)·F6~F8(AI 패널 닫기/셸/터미널 노멀모드)은 이미 쓰고 있어서 F3·F4·F9를 썼다.
-      vim.keymap.set({ "n", "t" }, "<F3>", toggle_claude, { desc = "Claude Code 패널로 바로 전환" })
-      vim.keymap.set({ "n", "t" }, "<F4>", toggle_codex, { desc = "Codex 패널로 바로 전환" })
-      vim.keymap.set({ "n", "t" }, "<F9>", toggle_agy, { desc = "Antigravity 패널로 바로 전환" })
+
+      -- AI 패널 "안"에 있을 때 Tab으로 다음 도구로 순환 전환(Claude → Codex → Antigravity → Claude...).
+      -- 여러 단축키를 외울 필요 없이 Tab 하나로 돌려보다가, 특정 도구로 바로 가고 싶으면 F2로 고른다.
+      -- Shift-Tab은 안 쓴다 - Claude Code 자신이 권한 모드 순환(기본/자동승인/plan)에 이미 쓰고 있어서
+      -- 가로채면 그 기능이 막힌다. (Tab 키맵은 claude/codex/agy 버퍼에만 걸려서 다른 곳엔 영향 없다.)
+      local ai_cycle = {
+        { term = claude, toggle = toggle_claude },
+        { term = codex, toggle = toggle_codex },
+        { term = agy, toggle = toggle_agy },
+      }
+      local function cycle_ai()
+        for i, entry in ipairs(ai_cycle) do
+          if entry.term:is_open() then
+            ai_cycle[(i % #ai_cycle) + 1].toggle()
+            return
+          end
+        end
+        ai_cycle[1].toggle() -- 아무것도 안 열려 있으면 Claude부터
+      end
 
       -- VS Code처럼 "지금 보는 파일"을 AI가 자동으로 알지는 못하지만, claude/codex CLI 모두
       -- "@경로" 를 입력창에 쓰면 그 파일을 읽어서 컨텍스트에 넣는 기능이 있다.
@@ -288,6 +302,11 @@ return {
           -- 터지므로, 지금 당장 읽으면 아직 nil이라 chansend가 "Invalid argument"로 죽는다.
           -- 한 틱 뒤로 미뤄서 termopen()이 다 끝난 뒤에 읽는다.
           local buf = vim.api.nvim_get_current_buf()
+          -- Tab 순환 전환은 claude/codex/agy 버퍼에서만 건다 - F7 셸이나 파이썬 실행 패널까지
+          -- 다 걸리면 거기서도 Tab이 Claude/Codex 쪽으로 튀어버린다.
+          if buf == claude.bufnr or buf == codex.bufnr or buf == agy.bufnr then
+            vim.keymap.set({ "n", "t" }, "<Tab>", cycle_ai, { buffer = buf, desc = "다음 AI 도구로 순환 전환" })
+          end
           vim.schedule(function()
             attach_for_buf(buf)
           end)
