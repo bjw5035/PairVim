@@ -282,6 +282,38 @@ return {
       end
       vim.keymap.set("n", "<leader>af", send_file_to_ai, { desc = "현재 파일을 AI 패널에 전달 (@파일)" })
 
+      -- 회사에서 프로젝트 바꿀 때마다 "git 히스토리 보고 기술/작업 내용 정리해줘"를 손으로 치던 것을
+      -- 단축키/시작 화면 바로가기 하나로. 열려 있는 패널이 있으면 그걸 쓰고, 없으면 평소 이 용도로
+      -- 쓰던 Codex를 새로 연다. 새로 여는 경우 codex 프로세스가 뜰 때까지(job_id가 생길 때까지)
+      -- 잠깐 기다렸다가 보낸다 - 너무 일찍 chansend 하면 아직 터미널 job이 준비 전이라 씹힌다.
+      local git_history_prompt = "최근 git 히스토리를 보고 기술적인 변경 사항과 작업 내용을 정리해줘"
+      local function send_prompt(term, prompt)
+        if not term.job_id or term.job_id <= 0 then return end
+        vim.fn.chansend(term.job_id, prompt .. "\r")
+      end
+      local function summarize_git_history()
+        local term = claude:is_open() and claude or (codex:is_open() and codex or (agy:is_open() and agy or nil))
+        if term then
+          term:focus()
+          vim.cmd("startinsert")
+          send_prompt(term, git_history_prompt)
+          return
+        end
+        toggle_codex()
+        local tries = 0
+        local function try_send()
+          tries = tries + 1
+          if codex.job_id and codex.job_id > 0 then
+            send_prompt(codex, git_history_prompt)
+          elseif tries < 20 then
+            vim.defer_fn(try_send, 300)
+          end
+        end
+        vim.defer_fn(try_send, 300)
+      end
+      vim.keymap.set("n", "<leader>ah", summarize_git_history, { desc = "git 히스토리 보고 작업 정리 요청" })
+      require("config.ai_actions").summarize_git_history = summarize_git_history
+
       vim.api.nvim_create_autocmd("TermOpen", {
         pattern = "term://*",
         callback = function()
