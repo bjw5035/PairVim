@@ -286,7 +286,16 @@ return {
       -- 단축키/시작 화면 바로가기 하나로. 열려 있는 패널이 있으면 그걸 쓰고, 없으면 평소 이 용도로
       -- 쓰던 Codex를 새로 연다. 새로 여는 경우 codex 프로세스가 뜰 때까지(job_id가 생길 때까지)
       -- 잠깐 기다렸다가 보낸다 - 너무 일찍 chansend 하면 아직 터미널 job이 준비 전이라 씹힌다.
-      local git_history_prompt = "최근 git 히스토리를 보고 기술적인 변경 사항과 작업 내용을 정리해줘"
+      -- 기술 변경/작업 내용만으로는 부족해서(코드 정리할 거리, 다음에 할 일, 위험도, 공유용 요약까지
+      -- 같이 보고 싶다고 함) 항목을 늘렸다. 항목 목록은 여기 한 곳에만 둔다 - 범위(scope) 문구는
+      -- config/git_history.lua 가 "최근" 대 "커밋 X 이후"로 갈아 끼운다.
+      local git_history_request = table.concat({
+        "1) 기술적인 변경 사항과 작업 내용",
+        "2) 코드 정리/리팩토링이 필요해 보이는 부분",
+        "3) 후속으로 처리해야 할 일(TODO)",
+        "4) 위험도·영향 범위 (무엇이 깨질 수 있는지, 롤백 방법)",
+        "5) 팀에 보고/공유할 수 있는 요약 (불릿 형태)",
+      }, "\n")
       local function send_prompt(term, prompt)
         if not term.job_id or term.job_id <= 0 then return end
         vim.fn.chansend(term.job_id, prompt .. "\r")
@@ -295,7 +304,7 @@ return {
         -- 저장소별로 마지막에 정리를 요청한 커밋을 기억해 뒀다가, 그 이후 커밋만 보라고 범위를
         -- 명확히 짚어준다(그래야 AI 세션이 새로 시작돼도 매번 전체를 다시 정리하지 않는다).
         -- 새 커밋이 없으면 아예 패널을 열지 않고 알림만 띄운다.
-        local prompt, skip_reason = require("config.git_history").build_prompt(git_history_prompt)
+        local prompt, skip_reason = require("config.git_history").build_prompt(git_history_request)
         if not prompt then
           vim.notify(skip_reason or "보낼 내용이 없습니다.", vim.log.levels.INFO, { title = "PairVim" })
           return

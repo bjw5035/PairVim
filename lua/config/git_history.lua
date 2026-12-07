@@ -34,29 +34,28 @@ local function head(root)
   return vim.trim(out)
 end
 
--- 현재 디렉토리의 git 저장소 기준으로 이번에 보낼 프롬프트를 만든다.
+-- 현재 디렉토리의 git 저장소 기준으로 이번에 보낼 프롬프트를 만든다. request_body 는 "뭘 정리해
+-- 달라고 할지"(항목 목록) - 범위(scope) 문구만 여기서 붙인다, 항목 목록은 호출하는 쪽(ai-terminal.lua)
+-- 한 곳에만 둬서 두 군데(최초/범위 지정) 프롬프트가 따로 놀지 않게 한다.
 -- 반환: prompt(보낼 문구, 새 커밋이 없으면 nil), skip_reason(보낼 게 없을 때 보여줄 메시지)
-function M.build_prompt(base_prompt)
+function M.build_prompt(request_body)
   local root = git_root(vim.fn.getcwd())
-  if not root then
-    return base_prompt, nil -- git 저장소가 아니면(예: 홈 폴더) 범위 없이 그냥 보낸다
+  local scope
+  if root then
+    local h = head(root)
+    if h then
+      local data = load()
+      local last = data[root]
+      if last == h then
+        return nil, ("마지막 정리(커밋 %s) 이후 새 커밋이 없습니다."):format(last:sub(1, 7))
+      end
+      data[root] = h
+      save(data)
+      scope = last and ("커밋 %s 이후 git 히스토리(git log %s..HEAD)"):format(last:sub(1, 7), last) or nil
+    end
   end
-  local h = head(root)
-  if not h then
-    return base_prompt, nil
-  end
-  local data = load()
-  local last = data[root]
-  if last == h then
-    return nil, ("마지막 정리(커밋 %s) 이후 새 커밋이 없습니다."):format(last:sub(1, 7))
-  end
-  data[root] = h
-  save(data)
-  if last then
-    return ("커밋 %s 이후 git 히스토리(git log %s..HEAD)만 보고 기술적인 변경 사항과 작업 내용을 정리해줘")
-      :format(last:sub(1, 7), last)
-  end
-  return base_prompt -- 이 저장소는 처음이라 범위 없이 전체 기준으로
+  scope = scope or "최근 git 히스토리" -- git 저장소가 아니거나 이 저장소가 처음이면 범위 없이
+  return scope .. "를 보고 아래 항목을 정리해줘:\n" .. request_body
 end
 
 return M
