@@ -133,9 +133,12 @@ return {
       term_util.register_panel("codex", codex)
       term_util.register_panel("agy", agy)
 
+      -- close_other_panels는 "열 때"만 부른다(F7 셸의 shell_toggle과 같은 패턴) - 닫을 때도 부르면
+      -- 지금 닫으려는 패널 자신 말고는 어차피 열려 있을 게 없는데도 매번 의미 없이 다른 패널들을
+      -- 훑는다.
       local function toggle_claude()
         local opening = not claude:is_open()
-        term_util.close_other_panels("claude")
+        if opening then term_util.close_other_panels("claude") end
         dock_dashboard()
         focus_main()
         claude:toggle()
@@ -144,7 +147,7 @@ return {
 
       local function toggle_codex()
         local opening = not codex:is_open()
-        term_util.close_other_panels("codex")
+        if opening then term_util.close_other_panels("codex") end
         dock_dashboard()
         focus_main()
         codex:toggle()
@@ -153,7 +156,7 @@ return {
 
       local function toggle_agy()
         local opening = not agy:is_open()
-        term_util.close_other_panels("agy")
+        if opening then term_util.close_other_panels("agy") end
         dock_dashboard()
         focus_main()
         agy:toggle()

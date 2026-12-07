@@ -16,12 +16,17 @@ function M.dock_dashboard()
     end
   end
   if not float then return end
-  local base
+  -- "빈 이름 없는 창"이 (드물게) 여러 개 있을 수 있다 - 그 중 제일 큰 창을 고른다(진짜 메인
+  -- 편집 영역일 가능성이 높다). 탐색기/피커 같은 작은 사이드바는 이미 buftype/name 조건으로
+  -- 제외된다. 첫 번째로 찾아지는 걸 그냥 쓰면(목록 순서는 임의) 엉뚱한 창에 도킹될 수 있었다.
+  local base, base_area = nil, -1
   for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local b = vim.api.nvim_win_get_buf(w)
     if vim.api.nvim_win_get_config(w).relative == "" and vim.bo[b].buftype == "" and vim.api.nvim_buf_get_name(b) == "" then
-      base = w
-      break
+      local area = vim.api.nvim_win_get_width(w) * vim.api.nvim_win_get_height(w)
+      if area > base_area then
+        base, base_area = w, area
+      end
     end
   end
   local ok, snacks = pcall(require, "snacks")

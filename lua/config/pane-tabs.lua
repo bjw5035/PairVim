@@ -80,6 +80,14 @@ local function in_other_windows(b, except)
   return false
 end
 
+-- 어떤 창에서든(지금 보여지는 중이든, 다른 창의 탭 목록에 배경 탭으로만 남아있든) 이 버퍼가
+-- 아직 추적되고 있는지. keymaps.lua의 <leader>\(창 자체를 닫는 경로)가 "다른 창에 떠 있는지"를
+-- 현재 보이는 버퍼만으로 판단하면, 다른 창에 배경 탭으로만 남아 있던 같은 파일도 같이
+-- 버퍼삭제돼 버렸다 - 그 창의 탭 목록까지 같이 확인해서 그런 경우를 막는다.
+function M.is_tracked_anywhere(b)
+  return in_other_windows(b, -1)
+end
+
 -- 이 창에서 파일 탭 하나를 닫는다. 다른 창에도 없으면 버퍼 자체를 닫는다.
 function M.close(w, b)
   w = w or vim.api.nvim_get_current_win()

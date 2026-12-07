@@ -77,11 +77,12 @@ vim.keymap.set("n", "<leader>\\", function()
       end
     end
     vim.cmd("close")
-    local shown = false
-    for _, w in ipairs(vim.api.nvim_list_wins()) do
-      if vim.api.nvim_win_get_buf(w) == b then shown = true; break end
+    -- 다른 창에 지금 "보이는 중"이 아니어도, 그 창의 탭 목록에 배경 탭으로 남아 있을 수 있다
+    -- (pt.is_tracked_anywhere가 그것까지 본다) - 그런데도 그냥 지우면 그 창의 탭이 조용히
+    -- 같이 사라진다.
+    if not pt.is_tracked_anywhere(b) and vim.api.nvim_buf_is_valid(b) then
+      pcall(vim.api.nvim_buf_delete, b, { force = true })
     end
-    if not shown and vim.api.nvim_buf_is_valid(b) then pcall(vim.api.nvim_buf_delete, b, { force = true }) end
   else
     -- 마지막 파일: nvim 은 종료하지 않고 그 파일만 닫는다(저장 안 한 변경은 pane-tabs 가 물어본다).
     -- 닫은 자리에는 시작 화면을 보여 주고, 탐색기가 열려 있으면 그쪽으로 포커스를 옮긴다.
