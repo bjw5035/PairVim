@@ -144,6 +144,13 @@ vim.keymap.set("n", "<leader>hv", feed("<leader>]"), { desc = "오른쪽으로 �
 vim.keymap.set("n", "<leader>hx", feed("<leader>\\"), { desc = "분할 창 닫기" })
 vim.keymap.set("n", "<leader>hc", feed("<leader>ca"), { desc = "코드 액션" })
 vim.keymap.set("n", "<leader>ha", feed("<F2>"), { desc = "AI 패널 선택 (Claude/Codex)" })
+-- gd/gr/K는 Space가 아니라 g 접두사(LazyVim 기본 LSP 키맵)라 Space 메뉴에서 못 찾기 쉬움 - 여기 같이 등록
+vim.keymap.set("n", "<leader>hd", feed("gd"), { desc = "변수/함수 정의로 이동 (gd)" })
+vim.keymap.set("n", "<leader>hu", feed("gr"), { desc = "이 변수/함수 쓰인 곳 전체 (gr, 참조)" })
+vim.keymap.set("n", "<leader>hk", feed("K"), { desc = "커서 위 설명 보기 (hover)" })
+-- gd/gr로 점프한 뒤 원래 보던 곳으로: Neovim 기본 점프 목록 이동(<C-o>/<C-i>)
+vim.keymap.set("n", "<leader>ho", feed("<C-o>"), { desc = "이동하기 전 위치로 돌아가기 (<C-o>)" })
+vim.keymap.set("n", "<leader>hi", feed("<C-i>"), { desc = "되돌아간 뒤 다시 앞으로 (<C-i>)" })
 
 local ok_wk_h, wk_h = pcall(require, "which-key")
 if ok_wk_h then
