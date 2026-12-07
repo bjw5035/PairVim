@@ -34,12 +34,28 @@ local function head(root)
   return vim.trim(out)
 end
 
--- 현재 디렉토리의 git 저장소 기준으로 이번에 보낼 프롬프트를 만든다. request_body 는 "뭘 정리해
+-- PairVim은 파일을 열어도 cwd가 자동으로 따라가지 않는다(프로젝트 전환, <leader>fP 를 안 쓰고
+-- 다른 레포 파일을 그냥 열어서 보면 cwd는 예전 그대로다). 그래서 날것의 getcwd() 대신, F7
+-- 셸(shell_dir(), keymaps.lua)과 같은 방식으로 "지금 실제로 보고 있는 파일" 기준으로 찾는다.
+local function current_dir()
+  local name = vim.api.nvim_buf_get_name(0)
+  if name ~= "" and vim.bo.buftype == "" then
+    return vim.fn.fnamemodify(name, ":p:h")
+  end
+  local ok, term_util = pcall(require, "config.term-util")
+  if ok then
+    local last = term_util.last_file()
+    if last then return vim.fn.fnamemodify(last, ":p:h") end
+  end
+  return vim.fn.getcwd()
+end
+
+-- 현재 보고 있는 파일 기준 git 저장소로 이번에 보낼 프롬프트를 만든다. request_body 는 "뭘 정리해
 -- 달라고 할지"(항목 목록) - 범위(scope) 문구만 여기서 붙인다, 항목 목록은 호출하는 쪽(ai-terminal.lua)
 -- 한 곳에만 둬서 두 군데(최초/범위 지정) 프롬프트가 따로 놀지 않게 한다.
 -- 반환: prompt(보낼 문구, 새 커밋이 없으면 nil), skip_reason(보낼 게 없을 때 보여줄 메시지)
 function M.build_prompt(request_body)
-  local root = git_root(vim.fn.getcwd())
+  local root = git_root(current_dir())
   local scope
   if root then
     local h = head(root)
