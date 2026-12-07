@@ -175,6 +175,20 @@ vim.api.nvim_create_autocmd("BufNewFile", {
   end,
 })
 
+-- Helm 차트 템플릿(charts/*/templates/*.yaml, _helpers.tpl 등)은 Go 템플릿 문법({{ ... }})이
+-- 섞여 있어 순수 YAML이 아닌데, filetype이 그냥 "yaml"로 잡히면 yaml-language-server와 yamlfmt가
+-- (둘 다 filetype="yaml"에만 붙음) 그걸 YAML로 파싱하려다 거의 모든 줄에서 "Unexpected flow-map-start"
+-- 같은 가짜 에러를 쏟아내고, 저장할 때 포맷터가 템플릿 문법을 깨뜨릴 수도 있다. templates/ 아래
+-- 파일과 .tpl 파일은 filetype을 "helm"으로 바꿔서 그 둘이 아예 안 붙게 한다(대신 lsp-helm.lua의
+-- helm_ls가 붙는다).
+vim.filetype.add({
+  pattern = {
+    [".*/templates/.*%.ya?ml"] = "helm",
+    [".*/templates/.*%.tpl"] = "helm",
+    [".*%.tpl"] = "helm",
+  },
+})
+
 -- terraform apply/git pull 등으로 파일이 nvim 밖에서 바뀌어도, 포커스가 돌아오면 자동으로 다시 읽는다.
 -- 'autoread' 자체는 Vim 기본 이벤트(CursorHold/BufEnter 등)에서만 확인하므로, 터미널 포커스 복귀에서도
 -- 확실히 걸리도록 FocusGained/BufEnter에서 명시적으로 :checktime 한 번 더 호출해 보강한다.
