@@ -87,8 +87,18 @@ vim.keymap.set("n", "<leader>\\", function()
     -- 닫은 자리에는 시작 화면을 보여 주고, 탐색기가 열려 있으면 그쪽으로 포커스를 옮긴다.
     local before = vim.api.nvim_win_get_buf(win)
     pt.close(win)
-    -- 저장 확인에서 취소했으면(같은 버퍼가 그대로) 아무것도 하지 않는다
-    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == before then return end
+    -- 저장 확인에서 취소했으면(같은 버퍼가 그대로) 아무것도 하지 않는다 - 단, Snacks가 플로팅 창용으로
+    -- 만든 이름 없는 스크래치 버퍼(buflisted=false)가 도킹되어 이 자리에 남아 있는 경우는 예외다.
+    -- pt.close는 "탭으로 추적된" 버퍼(buflisted)만 다뤄서 이런 버퍼는 조용히 그냥 둔다 - 그래서
+    -- 그 경우엔 직접 비워서(:enew) 아래에서 시작 화면을 열 수 있게 한다.
+    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == before then
+      local b = before
+      if vim.bo[b].buftype == "" and not vim.bo[b].buflisted and vim.api.nvim_buf_get_name(b) == "" and not vim.bo[b].modified then
+        vim.api.nvim_win_call(win, function() vim.cmd("enew") end)
+      else
+        return
+      end
+    end
     local ok, snacks = pcall(require, "snacks")
     if ok and snacks.dashboard and vim.api.nvim_win_is_valid(win) then
       -- win 을 넘겨서 "닫은 그 창 안에" 시작 화면을 그린다. 넘기지 않으면 Snacks 가 화면 전체를 덮는 플로팅 창으로 열어서,
