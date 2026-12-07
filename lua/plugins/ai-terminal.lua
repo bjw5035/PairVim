@@ -292,11 +292,19 @@ return {
         vim.fn.chansend(term.job_id, prompt .. "\r")
       end
       local function summarize_git_history()
+        -- 저장소별로 마지막에 정리를 요청한 커밋을 기억해 뒀다가, 그 이후 커밋만 보라고 범위를
+        -- 명확히 짚어준다(그래야 AI 세션이 새로 시작돼도 매번 전체를 다시 정리하지 않는다).
+        -- 새 커밋이 없으면 아예 패널을 열지 않고 알림만 띄운다.
+        local prompt, skip_reason = require("config.git_history").build_prompt(git_history_prompt)
+        if not prompt then
+          vim.notify(skip_reason or "보낼 내용이 없습니다.", vim.log.levels.INFO, { title = "PairVim" })
+          return
+        end
         local term = claude:is_open() and claude or (codex:is_open() and codex or (agy:is_open() and agy or nil))
         if term then
           term:focus()
           vim.cmd("startinsert")
-          send_prompt(term, git_history_prompt)
+          send_prompt(term, prompt)
           return
         end
         toggle_codex()
@@ -304,7 +312,7 @@ return {
         local function try_send()
           tries = tries + 1
           if codex.job_id and codex.job_id > 0 then
-            send_prompt(codex, git_history_prompt)
+            send_prompt(codex, prompt)
           elseif tries < 20 then
             vim.defer_fn(try_send, 300)
           end
