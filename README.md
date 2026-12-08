@@ -244,7 +244,7 @@ echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> ~/.zshrc   # bash면 ~/.bash
 | `Space ]` | 오른쪽으로 분할 (현재 파일은 새 창으로, 원래 창엔 다른 파일) |
 | `Space \` | 분할 창 닫기(탭은 이웃 창으로 이동). 창이 하나면 현재 탭만 닫고, 마지막 파일이면 **종료하지 않고** 그 파일만 닫아 시작 화면을 보여 준 뒤 탐색기가 열려 있으면 그쪽으로 이동(저장 안 한 변경은 물어봄). nvim 종료는 시작 화면의 `q` 또는 `:qa` |
 | `Space e` | 좌측 파일 탐색기 토글 |
-| `F2` / `Space a a` | AI 패널 선택(Claude/Codex). `Space a c`는 Claude, `Space a x`는 Codex 토글. 탐색기에 포커스가 있거나 파일 없이 켠 시작 화면에서도 열림 |
+| `F2` / `Space a a` | AI 패널 선택(Claude/Codex/Antigravity/Ollama). `Space a c`는 Claude, `Space a x`는 Codex, `Space a o`는 Ollama(설치된 로컬 모델을 번호로 선택) 토글. 탐색기에 포커스가 있거나 파일 없이 켠 시작 화면에서도 열림 |
 | `F6` | **AI 패널 닫기**(패널 안 입력 모드에서도 한 번에) |
 | `F7` / `Space t t` | 하단 셸 패널 토글 (현재 파일 폴더에서 시작) |
 | `F5` / `Space t r` | 현재 **파이썬 파일 실행**(아래 실행 패널, 저장 후 파일 폴더에서 `python3`). 패널에서 `input()`에 바로 입력, 끝나면 출력이 남고 `F5`로 다시 실행, `F8` 후 `q`로 닫기 |

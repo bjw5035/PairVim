@@ -91,6 +91,7 @@ return {
         vim.api.nvim_set_hl(0, "PairVimClaudeBar", { fg = "#1a1a1a", bg = "#D97757", bold = true })
         vim.api.nvim_set_hl(0, "PairVimCodexBar", { fg = "#1a1a1a", bg = "#10A37F", bold = true })
         vim.api.nvim_set_hl(0, "PairVimAgyBar", { fg = "#1a1a1a", bg = "#4285F4", bold = true })
+        vim.api.nvim_set_hl(0, "PairVimOllamaBar", { fg = "#1a1a1a", bg = "#E5E5E5", bold = true })
       end
       set_panel_bar_hls()
       vim.api.nvim_create_autocmd("ColorScheme", {
@@ -133,6 +134,26 @@ return {
         end,
       })
 
+      -- Ollama(로컬 모델): 패널을 열면 설치된 모델을 번호로 고른다. "@파일" 첨부는 지원하지 않아 붙이지 않는다.
+      local ollama_script = [=[
+command -v ollama >/dev/null || { echo "ollama 가 설치되어 있지 않습니다: https://ollama.com/download"; exit 1; }
+list=$(ollama list) || exit 1
+models=$(echo "$list" | awk "NR>1{print \$1}")
+[ -n "$models" ] || { echo "받은 모델이 없습니다. 예: ollama pull qwen3:8b"; exit 1; }
+PS3="모델 번호: "
+select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
+]=]
+      local ollama = Terminal:new({
+        cmd = "bash -c " .. vim.fn.shellescape(ollama_script),
+        direction = "vertical",
+        size = panel_size,
+        close_on_exit = false,
+        start_in_insert = true,
+        on_open = function(term)
+          vim.wo[term.window].winbar = "%#PairVimOllamaBar#  Ollama  %*"
+        end,
+      })
+
       -- 대시보드 도킹 / 포커스 이동은 F7 셸 패널과 공유하는 lua/config/term-util.lua 로 옮겼다(중복 방지).
       -- close_other_panels: toggleterm 은 이미 열린 터미널 창이 있으면(방향 무관) 새 터미널을
       -- botright split 이 아니라 그 창 옆에 붙여버리므로, F7 셸이 열려 있으면 그 위에 Claude/Codex가
@@ -143,6 +164,7 @@ return {
       term_util.register_panel("claude", claude)
       term_util.register_panel("codex", codex)
       term_util.register_panel("agy", agy)
+      term_util.register_panel("ollama", ollama)
 
       -- close_other_panels는 "열 때"만 부른다(F7 셸의 shell_toggle과 같은 패턴) - 닫을 때도 부르면
       -- 지금 닫으려는 패널 자신 말고는 어차피 열려 있을 게 없는데도 매번 의미 없이 다른 패널들을
@@ -174,14 +196,25 @@ return {
         if opening then term_util.ensure_terminal_insert(agy) end
       end
 
+      local function toggle_ollama()
+        local opening = not ollama:is_open()
+        if opening then term_util.close_other_panels("ollama") end
+        dock_dashboard()
+        focus_main()
+        ollama:toggle()
+        if opening then term_util.ensure_terminal_insert(ollama) end
+      end
+
       local function pick_ai()
-        vim.ui.select({ "Claude Code", "Codex", "Antigravity" }, { prompt = "AI 도구 선택" }, function(choice)
+        vim.ui.select({ "Claude Code", "Codex", "Antigravity", "Ollama" }, { prompt = "AI 도구 선택" }, function(choice)
           if choice == "Claude Code" then
             toggle_claude()
           elseif choice == "Codex" then
             toggle_codex()
           elseif choice == "Antigravity" then
             toggle_agy()
+          elseif choice == "Ollama" then
+            toggle_ollama()
           end
         end)
       end
@@ -193,18 +226,20 @@ return {
 
       -- 터미널 모드에서는 <leader>(스페이스)를 매핑하지 않는다: 스페이스를 칠 때마다 다음 키를 기다려
       -- 입력이 지연되고, " ac" 같은 글자를 치면 패널이 토글된다. 터미널 안에서는 F2만 쓴다.
-      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity)" })
+      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
       -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽만 닫고, 다시 열 때는 F2 또는 Space a c/x/g.
       local function close_ai()
         if claude:is_open() then claude:close() end
         if codex:is_open() then codex:close() end
         if agy:is_open() then agy:close() end
+        if ollama:is_open() then ollama:close() end
       end
-      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Antigravity)" })
-      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity)" })
+      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Antigravity/Ollama)" })
+      vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
       vim.keymap.set("n", "<leader>ac", toggle_claude, { desc = "Claude Code 패널 토글" })
       vim.keymap.set("n", "<leader>ax", toggle_codex, { desc = "Codex 패널 토글" })
       vim.keymap.set("n", "<leader>ag", toggle_agy, { desc = "Antigravity 패널 토글" })
+      vim.keymap.set("n", "<leader>ao", toggle_ollama, { desc = "Ollama 패널 토글" })
 
       -- AI 패널 "안"에 있을 때 Tab으로 다음 도구로 순환 전환(Claude → Codex → Antigravity → Claude...).
       -- 여러 단축키를 외울 필요 없이 Tab 하나로 돌려보다가, 특정 도구로 바로 가고 싶으면 F2로 고른다.
@@ -214,6 +249,7 @@ return {
         { term = claude, toggle = toggle_claude },
         { term = codex, toggle = toggle_codex },
         { term = agy, toggle = toggle_agy },
+        { term = ollama, toggle = toggle_ollama },
       }
       local function cycle_ai()
         for i, entry in ipairs(ai_cycle) do
@@ -372,7 +408,7 @@ return {
           local buf = vim.api.nvim_get_current_buf()
           -- Tab 순환 전환은 claude/codex/agy 버퍼에서만 건다 - F7 셸이나 파이썬 실행 패널까지
           -- 다 걸리면 거기서도 Tab이 Claude/Codex 쪽으로 튀어버린다.
-          if buf == claude.bufnr or buf == codex.bufnr or buf == agy.bufnr then
+          if buf == claude.bufnr or buf == codex.bufnr or buf == agy.bufnr or buf == ollama.bufnr then
             vim.keymap.set({ "n", "t" }, "<Tab>", cycle_ai, { buffer = buf, desc = "다음 AI 도구로 순환 전환" })
           end
           vim.schedule(function()
