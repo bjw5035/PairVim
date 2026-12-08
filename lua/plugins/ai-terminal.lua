@@ -30,8 +30,8 @@ return {
       end
 
       -- 새 머신에서 이 설정을 받아 nvim을 처음 켰을 때, CLI가 없으면 자동으로 설치
-      local function ensure_cli(bin, install_cmd)
-        if vim.fn.executable(bin) == 1 then
+      local function ensure_cli(bin, install_cmd, force)
+        if not force and vim.fn.executable(bin) == 1 then
           return
         end
         -- npm 설치일 때만 npm 유무를 확인한다 (agy는 curl|bash 스크립트라 npm이 필요 없다)
@@ -56,9 +56,18 @@ return {
         })
       end
 
-      -- 전역 npm 설정(npm config)은 바꾸지 않고, 설치 명령에만 --prefix 를 지정한다
-      ensure_cli("codex", { "npm", "install", "-g", "--prefix", npm_prefix, "@openai/codex" })
-      ensure_cli("claude", { "npm", "install", "-g", "--prefix", npm_prefix, "@anthropic-ai/claude-code" })
+      -- 전역 npm 설정(npm config)은 바꾸지 않는다. CLI 위치를 찾아서 없거나 권한 없는 곳에만 있으면
+      -- ~/.npm-global 에 설치하고, 패널 안의 업데이트(codex update 등)도 같은 위치를 쓰게 한다.
+      local cli_env = {}
+      for bin, pkg in pairs({ codex = "@openai/codex", claude = "@anthropic-ai/claude-code" }) do
+        local prefix, need_install = require("config.cli-util").locate(bin, npm_prefix)
+        if need_install then
+          -- 권한 없는 사본보다 새로 설치하는 쪽이 먼저 잡히도록 PATH 맨 앞에 둔다
+          vim.env.PATH = npm_bin .. ":" .. vim.env.PATH
+          ensure_cli(bin, { "npm", "install", "-g", "--prefix", npm_prefix, pkg }, true)
+        end
+        cli_env[bin] = prefix and { npm_config_prefix = prefix } or nil
+      end
       -- Gemini CLI는 2026-06-18부터 개인/AI Pro·Ultra 계정 로그인을 막아서(구글 공식 발표),
       -- 구글이 유도하는 후속 제품인 Antigravity CLI(agy)로 바꿨다. npm 패키지가 없고 공식 설치
       -- 스크립트(curl | bash)로만 설치된다.
@@ -91,6 +100,7 @@ return {
 
       local claude = Terminal:new({
         cmd = "claude --continue || " .. fresh_cmd("claude"),
+        env = cli_env.claude,
         direction = "vertical",
         size = panel_size,
         close_on_exit = false,
@@ -102,6 +112,7 @@ return {
 
       local codex = Terminal:new({
         cmd = "codex resume --last || " .. fresh_cmd("codex"),
+        env = cli_env.codex,
         direction = "vertical",
         size = panel_size,
         close_on_exit = false,
