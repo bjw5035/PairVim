@@ -314,7 +314,7 @@ vim.keymap.set("n", "<leader>tt", shell_toggle, { desc = "셸 패널 토글" })
 -- 터미널 모드에서도 똑같이 shell_toggle()을 거친다 - 예전엔 "t" 모드에서 shell_term:toggle()을
 -- 직접 불러서, Claude/Codex 패널 "안"(터미널 모드)에서 F7 을 누르면 다른 패널을 먼저 닫는
 -- close_other_panels 와 크기 강제 로직을 건너뛰어 레이아웃이 깨졌다(둘 다 열린 채로 남음).
-vim.keymap.set({ "n", "t" }, "<F7>", shell_toggle, { desc = "셸 패널 토글" })
+vim.keymap.set({ "n", "i", "t" }, "<F7>", shell_toggle, { desc = "셸 패널 토글" })
 vim.keymap.set("n", "<leader>tp", function() shell_run("terraform plan") end, { desc = "terraform plan (이 파일 폴더)" })
 vim.keymap.set("n", "<leader>tv", function() shell_run("terraform validate") end, { desc = "terraform validate" })
 vim.keymap.set("n", "<leader>tf", function() shell_run("terraform fmt") end, { desc = "terraform fmt" })

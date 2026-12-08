@@ -248,7 +248,7 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
 
       -- 터미널 모드에서는 <leader>(스페이스)를 매핑하지 않는다: 스페이스를 칠 때마다 다음 키를 기다려
       -- 입력이 지연되고, " ac" 같은 글자를 치면 패널이 토글된다. 터미널 안에서는 F2만 쓴다.
-      vim.keymap.set({ "n", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
+      vim.keymap.set({ "n", "i", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
       -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽만 닫고, 다시 열 때는 F2 또는 Space a c/x/g.
       local function close_ai()
         if claude:is_open() then claude:close() end
@@ -256,7 +256,7 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
         if agy:is_open() then agy:close() end
         if ollama:is_open() then ollama:close() end
       end
-      vim.keymap.set({ "n", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Antigravity/Ollama)" })
+      vim.keymap.set({ "n", "i", "t" }, "<F6>", close_ai, { desc = "AI 패널 닫기 (Claude/Codex/Antigravity/Ollama)" })
       vim.keymap.set("n", "<leader>aa", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
       vim.keymap.set("n", "<leader>ac", toggle_claude, { desc = "Claude Code 패널 토글" })
       vim.keymap.set("n", "<leader>ax", toggle_codex, { desc = "Codex 패널 토글" })
