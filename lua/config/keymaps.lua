@@ -101,7 +101,7 @@ vim.keymap.set("n", "<leader>\\", function()
       end
     end
     local ok, snacks = pcall(require, "snacks")
-    if ok and snacks.dashboard and vim.api.nvim_win_is_valid(win) then
+    if ok and snacks.dashboard and vim.api.nvim_win_is_valid(win) and vim.bo[vim.api.nvim_win_get_buf(win)].filetype ~= "snacks_dashboard" then
       -- win 을 넘겨서 "닫은 그 창 안에" 시작 화면을 그린다. 넘기지 않으면 Snacks 가 화면 전체를 덮는 플로팅 창으로 열어서,
       -- 이후 탐색기(l)로 연 파일이 그 아래 원래 창에 열려 시작 화면에 가려져 "파일이 안 뜬다"로 보였다.
       pcall(snacks.dashboard.open, { win = win })

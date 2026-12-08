@@ -80,6 +80,17 @@ check("탭 60개: 활성 탭이 포함됨", str:find("m30.txt", 1, true) ~= nil,
 check("탭 60개: 양쪽 숨은 개수 표시(‹ 와 ›)", str:find("‹", 1, true) ~= nil and str:find("›", 1, true) ~= nil, "")
 check("탭 60개: 일부만 그림(전부 그리지 않음)", not str:find("m01.txt", 1, true) and not str:find("m60.txt", 1, true), "")
 
+-- 시작 화면 옆의 [이름 없음] 탭을 닫으면 그 창이 닫힌다 (과거 버그: 탭이 계속 다시 생김)
+vim.cmd("only")
+vim.cmd("enew")
+vim.bo.filetype = "snacks_dashboard"
+vim.bo.buftype = "nofile"
+vim.cmd("rightbelow vnew")
+local w5 = vim.api.nvim_get_current_win()
+pt.add(w5, vim.api.nvim_get_current_buf())
+pt.close(w5, vim.api.nvim_get_current_buf())
+check("시작 화면 옆 이름 없는 탭: 창이 닫힘", not vim.api.nvim_win_is_valid(w5))
+
 vim.fn.delete(dir, "rf")
 print(("TOTAL %d, FAIL %d"):format(total, fails))
 vim.cmd(fails == 0 and "qa!" or "cq!")

@@ -113,14 +113,25 @@ function M.close(w, b)
       -- 이 창의 마지막 탭: 창이 여럿이면 창을 닫고, 하나뿐이면 빈 버퍼로 둔다
       local n = 0
       for _, x in ipairs(vim.api.nvim_tabpage_list_wins(0)) do if is_file_win(x) then n = n + 1 end end
-      if n > 1 then
+      -- 옆에 시작 화면 창이 있어도 이 창은 닫는다(시작 화면은 파일 창으로 세지 않는다)
+      local has_dashboard = false
+      for _, x in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if x ~= w and vim.api.nvim_win_get_config(x).relative == "" and vim.bo[vim.api.nvim_win_get_buf(x)].filetype == "snacks_dashboard" then
+          has_dashboard = true
+        end
+      end
+      if n > 1 or has_dashboard then
         pcall(vim.api.nvim_win_close, w, true)
+      elseif vim.api.nvim_buf_get_name(b) == "" then
+        -- 이름 없는 버퍼에서 :enew 는 같은 버퍼를 재사용해 탭이 다시 생긴다 - 대신 시작 화면을 연다
+        local ok, snacks = pcall(require, "snacks")
+        if ok and snacks.dashboard then pcall(snacks.dashboard.open, { win = w }) end
       else
         vim.api.nvim_win_call(w, function() vim.cmd("enew") end)
       end
     end
   end
-  if not in_other_windows(b, -1) and vim.api.nvim_buf_is_valid(b) then
+  if not in_other_windows(b, -1) and vim.api.nvim_buf_is_valid(b) and vim.fn.bufwinid(b) == -1 then
     pcall(vim.api.nvim_buf_delete, b, { force = true })
   end
 end
