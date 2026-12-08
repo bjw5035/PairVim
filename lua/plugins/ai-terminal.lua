@@ -251,6 +251,16 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
       vim.keymap.set({ "n", "i", "t" }, "<F2>", pick_ai, { desc = "AI 도구 선택 (Claude/Codex/Antigravity/Ollama)" })
       -- AI 패널 안(터미널 입력 모드)에서도 한 번에 닫는다. 열려 있는 쪽만 닫고, 다시 열 때는 F2 또는 Space a c/x/g.
       local function close_ai()
+        -- 닫을 AI 패널이 없으면, 보고 있는 빈 [이름 없음] 을 닫는다(내용이 있으면 건드리지 않는다)
+        if not (claude:is_open() or codex:is_open() or agy:is_open() or ollama:is_open()) then
+          local b = vim.api.nvim_get_current_buf()
+          if vim.bo[b].buftype == "" and vim.api.nvim_buf_get_name(b) == "" and not vim.bo[b].modified
+            and vim.api.nvim_buf_line_count(b) == 1 and vim.api.nvim_buf_get_lines(b, 0, 1, false)[1] == "" then
+            vim.cmd("stopinsert")
+            require("config.pane-tabs").close()
+          end
+          return
+        end
         if claude:is_open() then claude:close() end
         if codex:is_open() then codex:close() end
         if agy:is_open() then agy:close() end
