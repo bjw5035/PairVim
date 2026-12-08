@@ -278,6 +278,7 @@ local function run_file()
   focus_main()
   local cmd = py .. " " .. vim.fn.shellescape(file)
   -- tkinter 는 pip 이 아니라 시스템 패키지라, 쓰는 파일인데 없으면 설치한 뒤 실행한다(sudo 비밀번호는 패널에 입력)
+  require("config.ko-font")() -- GUI 창의 한글이 깨지지 않게
   local src = "\n" .. table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
   if (src:find("\n%s*import%s+tkinter") or src:find("\n%s*from%s+tkinter")) and vim.fn.executable("apt") == 1 then
     vim.fn.system({ py, "-c", "import tkinter" })
