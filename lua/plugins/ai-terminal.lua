@@ -137,6 +137,16 @@ return {
       -- Ollama(로컬 모델): 패널을 열면 설치된 모델을 번호로 고른다. "@파일" 첨부는 지원하지 않아 붙이지 않는다.
       local ollama_script = [=[
 command -v ollama >/dev/null || { echo "ollama 가 설치되어 있지 않습니다: https://ollama.com/download"; exit 1; }
+host=$(cat "$HOME/.config/pairvim-ollama-host" 2>/dev/null)
+if [ -n "$host" ]; then
+  # WSLENV: WSL 에서 Windows 의 ollama.exe 를 쓸 때도 환경 변수가 전달되게
+  export OLLAMA_HOST="$host" WSLENV="OLLAMA_HOST${WSLENV:+:$WSLENV}"
+  echo "접속 대상: $host"
+  # 연결이 안 되는데 ollama 를 부르면 Windows 의 ollama.exe 가 이 PC 의 앱을 켜려 하므로 먼저 확인한다
+  curl=curl
+  case $(readlink -f "$(command -v ollama)") in *.exe) curl=curl.exe ;; esac
+  $curl -fs --max-time 5 "$host/api/version" >/dev/null || { echo "원격 Ollama 에 연결할 수 없습니다. 데스크톱이 켜져 있는지 확인하세요. (이 PC 모델로 되돌리기 :PairOllamaHost)"; exit 1; }
+fi
 list=$(ollama list) || exit 1
 models=$(echo "$list" | awk "NR>1{print \$1}")
 [ -n "$models" ] || { echo "받은 모델이 없습니다. 예: ollama pull qwen3:8b"; exit 1; }
@@ -153,6 +163,18 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
           vim.wo[term.window].winbar = "%#PairVimOllamaBar#  Ollama  %*"
         end,
       })
+
+      -- 다른 PC 의 Ollama 에 붙기. 주소는 PC 마다 다르므로 저장소 밖 파일에 둔다.
+      vim.api.nvim_create_user_command("PairOllamaHost", function(o)
+        local file = vim.fn.expand("~/.config/pairvim-ollama-host")
+        if o.args == "" then
+          vim.fn.delete(file)
+        else
+          vim.fn.writefile({ o.args }, file)
+        end
+        if ollama.bufnr then ollama:shutdown() end -- 다음에 열 때 새 주소로
+        vim.notify(o.args == "" and "Ollama: 이 PC 를 사용합니다" or "Ollama 접속 대상: " .. o.args)
+      end, { nargs = "?", desc = "Ollama 접속 주소 설정 (비우면 이 PC)" })
 
       -- 대시보드 도킹 / 포커스 이동은 F7 셸 패널과 공유하는 lua/config/term-util.lua 로 옮겼다(중복 방지).
       -- close_other_panels: toggleterm 은 이미 열린 터미널 창이 있으면(방향 무관) 새 터미널을
