@@ -276,13 +276,19 @@ local function run_file()
   term_util.close_other_panels("run")
   dock_dashboard()
   focus_main()
+  local cmd = py .. " " .. vim.fn.shellescape(file)
+  -- tkinter 는 pip 이 아니라 시스템 패키지라, 쓰는 파일인데 없으면 설치한 뒤 실행한다(sudo 비밀번호는 패널에 입력)
+  local src = "\n" .. table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+  if (src:find("\n%s*import%s+tkinter") or src:find("\n%s*from%s+tkinter")) and vim.fn.executable("apt") == 1 then
+    vim.fn.system({ py, "-c", "import tkinter" })
+    if vim.v.shell_error ~= 0 then cmd = "sudo apt install -y python3-tk && " .. cmd end
+  end
   local Terminal = require("toggleterm.terminal").Terminal
   local t
   t = Terminal:new({
-    cmd = py .. " " .. vim.fn.shellescape(file),
+    cmd = cmd,
     dir = dir,
     direction = "horizontal",
-    size = 16,
     close_on_exit = false,
     start_in_insert = true,
     on_open = function(term)
@@ -298,7 +304,7 @@ local function run_file()
   })
   run_term = t
   term_util.register_panel("run", t)
-  t:open()
+  t:open(16) -- 크기는 open 에 넘겨야 적용된다(안 넘기면 세로 패널용 기본값이 쓰여 화면을 덮는다)
   term_util.ensure_terminal_insert(t)
 end
 vim.keymap.set("n", "<leader>tr", run_file, { desc = "현재 파일 실행 (python3)" })
