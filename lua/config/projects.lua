@@ -29,9 +29,26 @@ function M.pick()
   end)
 end
 
+-- 등록하지 않은 폴더로도 바로 옮긴다. 경로를 입력하면 Tab 으로 폴더 이름이 완성되고, ".." 로 위로 간다.
+-- cd 만 하고 AI 패널은 건드리지 않으므로, 켜 둔 AI 대화는 그대로 이어진다.
+function M.goto_dir()
+  local here = vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
+  vim.ui.input({ prompt = "이동할 폴더: ", default = here:gsub("/?$", "/"), completion = "dir" }, function(input)
+    if not input or vim.trim(input) == "" then return end
+    local dir = vim.fn.fnamemodify(vim.fn.expand(vim.trim(input)), ":p")
+    if vim.fn.isdirectory(dir) == 0 then
+      vim.notify("폴더가 없습니다: " .. dir, vim.log.levels.WARN, { title = "PairVim" })
+      return
+    end
+    vim.cmd("cd " .. vim.fn.fnameescape(dir))
+    vim.notify("작업 폴더: " .. vim.fn.fnamemodify(vim.fn.getcwd(), ":~"), vim.log.levels.INFO, { title = "PairVim" })
+  end)
+end
+
 function M.setup()
   -- <leader>fp는 이미 LazyVim/snacks 기본 "Projects" 피커가 쓰고 있어서, 겹치지 않게 fP(대문자)로 둔다.
   vim.keymap.set("n", "<leader>fP", M.pick, { desc = "프로젝트 전환 (직접 등록한 목록)" })
+  vim.keymap.set("n", "<leader>fd", M.goto_dir, { desc = "폴더 이동 (경로 입력)" })
 end
 
 return M
