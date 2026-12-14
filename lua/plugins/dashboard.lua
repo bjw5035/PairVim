@@ -1,18 +1,21 @@
 -- 시작 화면에서는 Ctrl+F/B/D/U 로 화면이 밀려 로고가 사라지지 않게 막는다.
 -- 시작 화면은 VeryLazy 보다 먼저 열리므로 autocmds.lua 가 아니라 여기(스펙을 읽는 시점)에서 등록한다.
 -- (snacks.nvim 의 init 에 넣으면 LazyVim 쪽 init 을 덮어쓸 수 있어 피했다.)
--- (snacks 는 filetype 을 autocmd 없이 지정해서 FileType 이벤트가 오지 않는다. 대신 SnacksDashboardOpened 를 쓴다.)
-vim.api.nvim_create_autocmd("User", {
-  group = vim.api.nvim_create_augroup("pairvim_dashboard_keys", { clear = true }),
-  pattern = "SnacksDashboardOpened",
-  callback = function(ev)
-    local buf = vim.api.nvim_get_current_buf()
-    if vim.bo[buf].filetype ~= "snacks_dashboard" then return end
-    for _, k in ipairs({ "<C-f>", "<C-b>", "<C-d>", "<C-u>" }) do
-      vim.keymap.set({ "n", "x" }, k, "<Nop>", { buffer = buf, silent = true })
+-- snacks 는 filetype 을 autocmd 없이 지정해서 FileType 이벤트가 오지 않고, term-util/pane-tabs 처럼 다른 창에
+-- 시작 화면을 그리는 경우에는 "현재 버퍼"가 시작 화면이 아니다. 그래서 이벤트마다 시작 화면 버퍼를 전부 찾아서 건다.
+local function block_dashboard_keys()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype == "snacks_dashboard" then
+      for _, k in ipairs({ "<C-f>", "<C-b>", "<C-d>", "<C-u>" }) do
+        vim.keymap.set({ "n", "x" }, k, "<Nop>", { buffer = buf, silent = true })
+      end
     end
-  end,
-})
+  end
+end
+local dash_keys_group = vim.api.nvim_create_augroup("pairvim_dashboard_keys", { clear = true })
+vim.api.nvim_create_autocmd("User", { group = dash_keys_group, pattern = "SnacksDashboardOpened", callback = block_dashboard_keys })
+vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, { group = dash_keys_group, callback = block_dashboard_keys })
+
 
 local KO_DESC = {
   ["Find File"] = "파일 찾기",
