@@ -371,32 +371,49 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
         vim.fn.chansend(term.job_id, prompt .. "\r")
       end
       local function summarize_git_history()
-        -- 저장소별로 마지막에 정리를 요청한 커밋을 기억해 뒀다가, 그 이후 커밋만 보라고 범위를
-        -- 명확히 짚어준다(그래야 AI 세션이 새로 시작돼도 매번 전체를 다시 정리하지 않는다).
-        -- 새 커밋이 없으면 아예 패널을 열지 않고 알림만 띄운다.
-        local prompt, skip_reason = require("config.git_history").build_prompt(git_history_request)
-        if not prompt then
-          vim.notify(skip_reason or "보낼 내용이 없습니다.", vim.log.levels.INFO, { title = "PairVim" })
-          return
+        -- 어떤 AI 로 정리할지 먼저 고르게 한다. (build_prompt 는 부르는 순간 "여기까지 요청함"을 기록하므로
+        -- 고르기 전에 부르면 취소해도 다음에 "새 커밋 없음"이 된다 - 반드시 고른 뒤에 부른다.)
+        local choices = {
+          { label = "Claude Code", term = claude, toggle = toggle_claude, wait = 1500 },
+          { label = "Codex", term = codex, toggle = toggle_codex, wait = 0 },
+          { label = "Antigravity", term = agy, toggle = toggle_agy, wait = 1500 },
+        }
+        local labels = {}
+        for _, c in ipairs(choices) do
+          labels[#labels + 1] = c.term:is_open() and (c.label .. " (열려 있음)") or c.label
         end
-        local term = claude:is_open() and claude or (codex:is_open() and codex or (agy:is_open() and agy or nil))
-        if term then
-          term:focus()
-          vim.cmd("startinsert")
-          send_prompt(term, prompt)
-          return
-        end
-        toggle_codex()
-        local tries = 0
-        local function try_send()
-          tries = tries + 1
-          if codex.job_id and codex.job_id > 0 then
-            send_prompt(codex, prompt)
-          elseif tries < 20 then
-            vim.defer_fn(try_send, 300)
+        vim.ui.select(labels, { prompt = "git 히스토리 정리 - AI 선택" }, function(_, idx)
+          if not idx then return end
+          local pick = choices[idx]
+          -- 저장소별로 마지막에 정리를 요청한 커밋을 기억해 뒀다가, 그 이후 커밋만 보라고 범위를
+          -- 명확히 짚어준다(그래야 AI 세션이 새로 시작돼도 매번 전체를 다시 정리하지 않는다).
+          -- 새 커밋이 없으면 아예 패널을 열지 않고 알림만 띄운다.
+          local prompt, skip_reason = require("config.git_history").build_prompt(git_history_request)
+          if not prompt then
+            vim.notify(skip_reason or "보낼 내용이 없습니다.", vim.log.levels.INFO, { title = "PairVim" })
+            return
           end
-        end
-        vim.defer_fn(try_send, 300)
+          local term = pick.term
+          if term:is_open() then
+            term:focus()
+            vim.cmd("startinsert")
+            send_prompt(term, prompt)
+            return
+          end
+          pick.toggle()
+          -- 패널이 막 뜬 직후에 보내면 씹힌다: 터미널 job 이 생길 때까지 기다리고, 화면형 CLI(Claude 등)는
+          -- 입력창이 준비될 때까지 조금 더 기다렸다가 보낸다.
+          local tries = 0
+          local function try_send()
+            tries = tries + 1
+            if term.job_id and term.job_id > 0 then
+              vim.defer_fn(function() send_prompt(term, prompt) end, pick.wait)
+            elseif tries < 20 then
+              vim.defer_fn(try_send, 300)
+            end
+          end
+          vim.defer_fn(try_send, 300)
+        end)
       end
       vim.keymap.set("n", "<leader>ah", summarize_git_history, { desc = "git 히스토리 보고 작업 정리 요청" })
       require("config.ai_actions").summarize_git_history = summarize_git_history
