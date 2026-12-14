@@ -201,3 +201,13 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
 })
 require("config.py-imports")
 require("config.state-dump")
+
+-- 시작 화면에서는 Ctrl+F/B/D/U 로 화면이 밀려 로고가 사라지지 않게 막는다
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "snacks_dashboard",
+  callback = function(ev)
+    for _, k in ipairs({ "<C-f>", "<C-b>", "<C-d>", "<C-u>" }) do
+      vim.keymap.set({ "n", "x" }, k, "<Nop>", { buffer = ev.buf, silent = true })
+    end
+  end,
+})
