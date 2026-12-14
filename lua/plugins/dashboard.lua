@@ -16,6 +16,27 @@ local dash_keys_group = vim.api.nvim_create_augroup("pairvim_dashboard_keys", { 
 vim.api.nvim_create_autocmd("User", { group = dash_keys_group, pattern = "SnacksDashboardOpened", callback = block_dashboard_keys })
 vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, { group = dash_keys_group, callback = block_dashboard_keys })
 
+-- 버퍼별 매핑이 어떤 이유로 빠지는 경우를 대비한 전역 안전망: Ctrl+F/B/D/U 를 누를 때 현재 버퍼가
+-- 시작 화면이면 아무 일도 하지 않고, 아니면 원래 동작(noice 의 Ctrl+F 스크롤 포함)을 그대로 한다.
+-- noice 가 VeryLazy 에서 자기 Ctrl+F/B 를 다시 걸 수 있어서 그보다 늦게 덮는다.
+local function install_dashboard_guard()
+  for _, key in ipairs({ "<C-f>", "<C-b>", "<C-d>", "<C-u>" }) do
+    local prev = vim.fn.maparg(key, "n", false, true)
+    if not (prev.desc and prev.desc:find("pairvim guard", 1, true)) then
+      vim.keymap.set({ "n", "x", "s" }, key, function()
+        if vim.bo.filetype == "snacks_dashboard" then return "" end
+        if type(prev.callback) == "function" then return prev.callback() or "" end
+        return vim.api.nvim_replace_termcodes(key, true, false, true)
+      end, { expr = true, silent = true, desc = "pairvim guard: " .. key })
+    end
+  end
+end
+vim.api.nvim_create_autocmd("User", {
+  group = dash_keys_group,
+  pattern = "VeryLazy",
+  callback = function() vim.defer_fn(install_dashboard_guard, 200) end,
+})
+
 
 local KO_DESC = {
   ["Find File"] = "파일 찾기",
