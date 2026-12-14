@@ -1,3 +1,19 @@
+-- 시작 화면에서는 Ctrl+F/B/D/U 로 화면이 밀려 로고가 사라지지 않게 막는다.
+-- 시작 화면은 VeryLazy 보다 먼저 열리므로 autocmds.lua 가 아니라 여기(스펙을 읽는 시점)에서 등록한다.
+-- (snacks.nvim 의 init 에 넣으면 LazyVim 쪽 init 을 덮어쓸 수 있어 피했다.)
+-- (snacks 는 filetype 을 autocmd 없이 지정해서 FileType 이벤트가 오지 않는다. 대신 SnacksDashboardOpened 를 쓴다.)
+vim.api.nvim_create_autocmd("User", {
+  group = vim.api.nvim_create_augroup("pairvim_dashboard_keys", { clear = true }),
+  pattern = "SnacksDashboardOpened",
+  callback = function(ev)
+    local buf = vim.api.nvim_get_current_buf()
+    if vim.bo[buf].filetype ~= "snacks_dashboard" then return end
+    for _, k in ipairs({ "<C-f>", "<C-b>", "<C-d>", "<C-u>" }) do
+      vim.keymap.set({ "n", "x" }, k, "<Nop>", { buffer = buf, silent = true })
+    end
+  end,
+})
+
 local KO_DESC = {
   ["Find File"] = "파일 찾기",
   ["New File"] = "새 파일",
