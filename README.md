@@ -73,6 +73,7 @@ bash ~/pairvim-setup/terminal-setup.sh --rollback  # 백업으로 되돌리기
 | 입력 구분 | zsh-syntax-highlighting(존재하는 명령 초록 굵게·옵션 주황·없는 명령 빨강)과 프롬프트 앞 빈 줄 |
 | `ls` | `eza`(아이콘·색상, apt에 있을 때) + alias, `ls` 색상(LS_COLORS)을 테마 색으로 |
 | 색상 테마 | WSL이면 Windows Terminal 색상 스킴(불투명 배경), 순수 Ubuntu면 GNOME Terminal 프로필 색 |
+| Windows Terminal 보기 설정 | WSL이면 글꼴(JetBrainsMono NF 11), 스크롤 기록 50000줄, 여백, 커서 모양, 선택하면 복사, **반투명(아크릴) 끄기**(탭 줄·프로필 포함 — 원격 데스크톱에서 스크롤이 끊기는 원인). 키 바인딩 등 다른 설정은 건드리지 않음 |
 | 폰트 | 순수 Ubuntu에서 JetBrainsMono Nerd Font 설치(체크섬 검증). WSL은 Windows에 직접 설치 |
 | 설정 파일 | `dotfiles/tmux.conf`, `dotfiles/vimrc`를 `~/.tmux.conf`, `~/.vimrc`로 복사 |
 

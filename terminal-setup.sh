@@ -356,7 +356,8 @@ PY
 }
 
 # WSL 이면 Windows Terminal 의 settings.json 에 색상 스킴(기본 Catppuccin Mocha, --scheme 으로 변경)을 추가하고 기본 색상 스킴으로 지정한다.
-# 그 외 설정(폰트·투명도 등)은 건드리지 않는다. 바꿀 때만 백업한다. (WT_SETTINGS 환경변수로 경로를 직접 줄 수 있다)
+# 거기에 더해 평소 쓰는 보기 설정(폰트·스크롤 기록·여백·선택 복사·반투명 끄기)도 맞춘다. 다른 설정(키 바인딩, 프로필 목록 등)은
+# 건드리지 않는다. 바꿀 때만 백업한다. (WT_SETTINGS 환경변수로 경로를 직접 줄 수 있다)
 apply_windows_terminal() {
   local f="${WT_SETTINGS:-}"
   if [ -z "$f" ]; then
@@ -399,14 +400,29 @@ defaults = data.setdefault("profiles", {}).setdefault("defaults", {})
 have = next((s for s in schemes if s.get("name") == name), None)
 # 배경이 비치면 색이 탁해 보이므로 불투명(투명도 100, 아크릴 끔)으로 맞춘다
 solid = defaults.get("opacity") == 100 and defaults.get("useAcrylic") is False
-if have == scheme and defaults.get("colorScheme") == name and solid:
-    print(f"Windows Terminal 은 이미 '{name}' + 불투명 배경 적용됨")
+# 평소 쓰는 보기 설정. 반투명(아크릴)은 원격 데스크톱 등에서 스크롤·입력이 끊기는 원인이라 탭 줄과 프로필 단위까지 끈다.
+WANT_DEFAULTS = {
+    "font": {"face": "JetBrainsMono NF", "size": 11},
+    "historySize": 50000,
+    "padding": "6",
+    "cursorShape": "bar",
+    "scrollbarState": "visible",
+}
+WANT_ROOT = {"copyOnSelect": True, "copyFormatting": "none", "useAcrylicInTabRow": False}
+def extras_applied():
+    if any(defaults.get(k) != v for k, v in WANT_DEFAULTS.items()):
+        return False
+    if any(data.get(k) != v for k, v in WANT_ROOT.items()):
+        return False
+    return not any(p.get("useAcrylic") for p in data["profiles"].get("list", []))
+if have == scheme and defaults.get("colorScheme") == name and solid and extras_applied():
+    print(f"Windows Terminal 은 이미 '{name}' + 불투명 배경 + 보기 설정 적용됨")
     sys.exit(0)
 for p in data["profiles"].get("list", []):
     if p.get("colorScheme") and p["colorScheme"] != name:
         print(f"  참고: 프로필 '{p.get('name')}' 은 자체 색상 스킴({p['colorScheme']})이 지정돼 있어 기본값이 적용되지 않습니다.")
 if dry:
-    print(f"[dry-run] '{name}' 스킴 추가/갱신 + 불투명 배경(투명도 100, 아크릴 끔)으로 지정(백업 후 {path} 수정)")
+    print(f"[dry-run] '{name}' 스킴 추가/갱신 + 불투명 배경(투명도 100, 아크릴 끔) + 폰트/스크롤 기록/여백/선택 복사 설정(백업 후 {path} 수정)")
     sys.exit(0)
 backup = f"{path}.bak-{time.strftime('%Y%m%d%H%M%S')}"
 shutil.copy2(path, backup)
@@ -415,6 +431,11 @@ data["schemes"] = [s for s in schemes if s.get("name") != name] + [scheme]
 defaults["colorScheme"] = name
 defaults["opacity"] = 100
 defaults["useAcrylic"] = False
+defaults.update(WANT_DEFAULTS)
+data.update(WANT_ROOT)
+for p in data["profiles"].get("list", []):
+    if p.get("useAcrylic"):
+        p["useAcrylic"] = False
 with open(path, "w", encoding="utf-8", newline="\n") as fh:
     json.dump(data, fh, indent=4, ensure_ascii=False)
     fh.write("\n")
