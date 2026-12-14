@@ -362,6 +362,9 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
         "8) 후속으로 처리해야 할 일(TODO)",
         "9) 위험도·영향 범위 (무엇이 깨질 수 있는지, 롤백 방법)",
         "10) 팀에 보고/공유할 수 있는 요약 (불릿 형태)",
+        "11) 트러블슈팅 기록 (증상 → 원인 → 해결, fix 커밋이나 여러 번 고친 흔적 위주)",
+        "12) 적용·검증이 안 된 것 (배포/terraform apply/테스트 여부를 git만으로 알 수 없으면 '확인 필요'로 표시)",
+        "13) 성과로 남길 만한 것 (문제, 내가 한 일, 효과 - 평가/이력서용 본인 기록)",
       }, "\n")
       local function send_prompt(term, prompt)
         if not term.job_id or term.job_id <= 0 then return end
