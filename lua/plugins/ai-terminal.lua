@@ -315,7 +315,10 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
       end
 
       -- 어느 패널(claude/codex/agy) 버퍼인지 보고 그 패널에만 @파일을 붙인다.
+      -- 기본은 자동 첨부 끔: 패널로 가도 "@파일"을 입력창에 채우지 않는다. 필요할 때만 직접 보낸다
+      -- (Space a f = 지금 파일 전달). 예전처럼 자동으로 채우고 싶으면 Space a F 로 켠다(껐다 켰다 가능).
       local function attach_for_buf(buf)
+        if not vim.g.pairvim_ai_autoattach then return end
         if buf == claude.bufnr then
           attach_file(claude)
         elseif buf == codex.bufnr then
@@ -343,6 +346,14 @@ select m in $models; do [ -n "$m" ] && exec ollama run "$m"; done
         vim.cmd("startinsert")
       end
       vim.keymap.set("n", "<leader>af", send_file_to_ai, { desc = "현재 파일을 AI 패널에 전달 (@파일)" })
+      vim.keymap.set("n", "<leader>aF", function()
+        vim.g.pairvim_ai_autoattach = not vim.g.pairvim_ai_autoattach
+        vim.notify(
+          "AI 패널로 갈 때 @파일 자동 첨부: " .. (vim.g.pairvim_ai_autoattach and "켜짐" or "꺼짐 (Space a f 로 직접 전달)"),
+          vim.log.levels.INFO,
+          { title = "PairVim" }
+        )
+      end, { desc = "AI 패널 @파일 자동 첨부 켜기/끄기" })
 
       -- 회사에서 프로젝트 바꿀 때마다 "git 히스토리 보고 기술/작업 내용 정리해줘"를 손으로 치던 것을
       -- 단축키/시작 화면 바로가기 하나로. 열려 있는 패널이 있으면 그걸 쓰고, 없으면 평소 이 용도로
