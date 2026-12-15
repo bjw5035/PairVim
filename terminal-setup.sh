@@ -356,8 +356,8 @@ PY
 }
 
 # WSL 이면 Windows Terminal 의 settings.json 에 색상 스킴(기본 Catppuccin Mocha, --scheme 으로 변경)을 추가하고 기본 색상 스킴으로 지정한다.
-# 거기에 더해 평소 쓰는 보기 설정(폰트·스크롤 기록·여백·선택 복사·반투명 끄기)도 맞춘다. 다른 설정(키 바인딩, 프로필 목록 등)은
-# 건드리지 않는다. 바꿀 때만 백업한다. (WT_SETTINGS 환경변수로 경로를 직접 줄 수 있다)
+# 거기에 더해 평소 쓰는 보기 설정(폰트·스크롤 기록·여백·선택 복사·반투명 끄기)과 단축키(창 분할/이동, 탭 전환 등)도 맞춘다.
+# 프로필 목록 등 다른 설정은 건드리지 않는다. 바꿀 때만 백업한다. (WT_SETTINGS 환경변수로 경로를 직접 줄 수 있다)
 apply_windows_terminal() {
   local f="${WT_SETTINGS:-}"
   if [ -z "$f" ]; then
@@ -409,10 +409,27 @@ WANT_DEFAULTS = {
     "scrollbarState": "visible",
 }
 WANT_ROOT = {"copyOnSelect": True, "copyFormatting": "none", "useAcrylicInTabRow": False}
+# 평소 쓰는 단축키(창 분할/이동/교체, 탭 전환, 복사·붙여넣기 등). id 가 null 이면 그 키를 비활성화한 것.
+# 같은 id(액션)나 같은 키(키 바인딩)가 이미 있으면 이 값으로 바꾸고, 없는 것은 추가한다. 목록에 없는 기존 설정은 그대로 둔다.
+WANT_ACTIONS = [{"command": {"action": "splitPane", "split": "right"}, "id": "User.splitPane.864CD510"}, {"command": {"action": "swapPane", "direction": "down"}, "id": "User.swapPane.F747588A"}, {"command": {"action": "splitPane", "split": "down"}, "id": "User.splitPane.D5151347"}, {"command": {"action": "swapPane", "direction": "left"}, "id": "User.swapPane.2A0DA8E0"}, {"command": {"action": "swapPane", "direction": "right"}, "id": "User.swapPane.87C324ED"}, {"command": {"action": "swapPane", "direction": "up"}, "id": "User.swapPane.6CD791B"}]
+WANT_KEYBINDINGS = [{"id": None, "keys": "alt+left"}, {"id": None, "keys": "ctrl+tab"}, {"id": "Terminal.CopyToClipboard", "keys": "ctrl+c"}, {"id": None, "keys": "ctrl+shift+tab"}, {"id": "Terminal.PasteFromClipboard", "keys": "ctrl+v"}, {"id": "Terminal.PrevTab", "keys": "ctrl+["}, {"id": "Terminal.ToggleBroadcastInput", "keys": "ctrl+shift+b"}, {"id": "Terminal.ClosePane", "keys": "ctrl+w"}, {"id": "Terminal.NextTab", "keys": "ctrl+]"}, {"id": None, "keys": "ctrl+shift+w"}, {"id": "User.splitPane.864CD510", "keys": "ctrl+alt+right"}, {"id": "User.splitPane.D5151347", "keys": "ctrl+alt+down"}, {"id": "Terminal.MoveFocusDown", "keys": "ctrl+down"}, {"id": None, "keys": "alt+down"}, {"id": "Terminal.MoveFocusRight", "keys": "ctrl+right"}, {"id": None, "keys": "alt+right"}, {"id": "Terminal.MoveFocusLeft", "keys": "ctrl+left"}, {"id": "Terminal.MoveFocusUp", "keys": "ctrl+up"}, {"id": None, "keys": "alt+up"}]
+def keys_applied():
+    acts = {a.get("id"): a for a in data.get("actions", []) if isinstance(a, dict)}
+    if any(acts.get(a["id"]) != a for a in WANT_ACTIONS):
+        return False
+    kbs = {k.get("keys"): k for k in data.get("keybindings", []) if isinstance(k, dict)}
+    return all(kbs.get(k["keys"]) == k for k in WANT_KEYBINDINGS)
+def merge_keys():
+    ids = {a["id"] for a in WANT_ACTIONS}
+    data["actions"] = [a for a in data.get("actions", []) if not (isinstance(a, dict) and a.get("id") in ids)] + WANT_ACTIONS
+    keys = {k["keys"] for k in WANT_KEYBINDINGS}
+    data["keybindings"] = [k for k in data.get("keybindings", []) if not (isinstance(k, dict) and k.get("keys") in keys)] + WANT_KEYBINDINGS
 def extras_applied():
     if any(defaults.get(k) != v for k, v in WANT_DEFAULTS.items()):
         return False
     if any(data.get(k) != v for k, v in WANT_ROOT.items()):
+        return False
+    if not keys_applied():
         return False
     return not any(p.get("useAcrylic") for p in data["profiles"].get("list", []))
 if have == scheme and defaults.get("colorScheme") == name and solid and extras_applied():
@@ -422,7 +439,7 @@ for p in data["profiles"].get("list", []):
     if p.get("colorScheme") and p["colorScheme"] != name:
         print(f"  참고: 프로필 '{p.get('name')}' 은 자체 색상 스킴({p['colorScheme']})이 지정돼 있어 기본값이 적용되지 않습니다.")
 if dry:
-    print(f"[dry-run] '{name}' 스킴 추가/갱신 + 불투명 배경(투명도 100, 아크릴 끔) + 폰트/스크롤 기록/여백/선택 복사 설정(백업 후 {path} 수정)")
+    print(f"[dry-run] '{name}' 스킴 추가/갱신 + 불투명 배경(투명도 100, 아크릴 끔) + 폰트/스크롤 기록/여백/선택 복사/단축키 설정(백업 후 {path} 수정)")
     sys.exit(0)
 backup = f"{path}.bak-{time.strftime('%Y%m%d%H%M%S')}"
 shutil.copy2(path, backup)
@@ -433,6 +450,7 @@ defaults["opacity"] = 100
 defaults["useAcrylic"] = False
 defaults.update(WANT_DEFAULTS)
 data.update(WANT_ROOT)
+merge_keys()
 for p in data["profiles"].get("list", []):
     if p.get("useAcrylic"):
         p["useAcrylic"] = False
