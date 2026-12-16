@@ -190,5 +190,52 @@ if [ -n "$NARCH" ] && command -v sha256sum >/dev/null 2>&1 && command -v curl >/
   fi
 fi
 
+
+# ---- bootstrap.sh --dry-run: git 설치·clone·pull 도 하지 않는다 ----
+# 가짜 PATH 에는 id·grep·bash 와 호출을 기록만 하는 sudo·apt·git 만 둔다. 기록 파일이 비어 있어야 "아무것도 안 바꿈"이다.
+mkstub() { # $1=bin 폴더 $2=기록 파일 $3...=기록만 할 명령 이름
+  local b="$1" log="$2"; shift 2; mkdir -p "$b"
+  for c in id grep bash dirname cat; do ln -sf "$(command -v $c)" "$b/$c"; done
+  for c in "$@"; do printf '#!/bin/sh\necho "%s $*" >>"%s"\nexit 0\n' "$c" "$log" >"$b/$c"; chmod +x "$b/$c"; done
+}
+BOOT="${BOOTSTRAP_UNDER_TEST:-$HERE/bootstrap.sh}"
+# (a) git 은 있고 저장소가 없는 새 PC
+H=$(mkhome); T=$(mktemp -d /tmp/pairvim-boot.XXXXXX); : >"$T/log"; mkstub "$T/bin" "$T/log" git sudo apt
+( export HOME="$H" PATH="$T/bin"; bash "$BOOT" --dry-run --no-pairvim ) >"$T/out" 2>&1; RC=$?
+[ "$RC" = 0 ] && [ ! -s "$T/log" ] && [ ! -e "$H/pairvim-setup" ]; ok "bootstrap --dry-run(저장소 없음): git clone 을 하지 않음" $?
+grep -q "dry-run" "$T/out"; ok "bootstrap --dry-run(저장소 없음): 계획을 출력함" $?
+# (b) git 이 없는 PC: apt 로 git 을 설치하지 않는다
+H=$(mkhome); T=$(mktemp -d /tmp/pairvim-boot.XXXXXX); : >"$T/log"; mkstub "$T/bin" "$T/log" sudo apt
+( export HOME="$H" PATH="$T/bin"; bash "$BOOT" --dry-run --no-pairvim ) >"$T/out" 2>&1; RC=$?
+[ "$RC" = 0 ] && [ ! -s "$T/log" ]; ok "bootstrap --dry-run(git 없음): apt/sudo 를 호출하지 않음" $?
+# (c) 저장소가 이미 있어도 pull 하지 않는다(~/pairvim-setup 이 PairVim 클론)
+H=$(mkhome); T=$(mktemp -d /tmp/pairvim-boot.XXXXXX); : >"$T/log"; mkstub "$T/bin" "$T/log" git sudo apt
+mkdir -p "$H/pairvim-setup/.git"; printf '#!/bin/sh\necho "terminal-setup $*" >>"%s"\n' "$T/log" >"$H/pairvim-setup/terminal-setup.sh"
+( export HOME="$H" PATH="$T/bin"; bash "$BOOT" --dry-run --no-pairvim ) >"$T/out" 2>&1; RC=$?
+! grep -qE '^(git|sudo|apt) ' "$T/log" && grep -q "pull" "$T/out" && grep -q "terminal-setup --dry-run" "$T/log"; ok "bootstrap --dry-run(저장소 있음): pull 안 함, 설정 단계에는 --dry-run 전달" $?
+
+# ---- install.sh: lazygit 은 요청했을 때만 설치 ----
+lg_plan() { # $1=WITH_LAZYGIT $2=apt-cache 출력의 Candidate 값
+  local T; T=$(mktemp -d /tmp/pairvim-lg.XXXXXX); mkdir -p "$T/bin"
+  for c in grep dirname; do ln -sf "$(command -v $c)" "$T/bin/$c"; done
+  for c in git curl rg fdfind; do printf '#!/bin/sh\nexit 0\n' >"$T/bin/$c"; chmod +x "$T/bin/$c"; done
+  printf '#!/bin/sh\necho "lazygit:"\necho "  Installed: (none)"\necho "  Candidate: %s"\n' "$2" >"$T/bin/apt-cache"; chmod +x "$T/bin/apt-cache"
+  ( export HOME="$T" PATH="$T/bin" DRY=1 WITH_LAZYGIT="$1"; source "$HERE/install.sh"; install_apt_pkgs ) 2>&1
+}
+OUT=$(lg_plan 0 0.57.0); ! grep -q "\[dry-run\] sudo apt install" <<<"$OUT" && grep -q "lazygit 이 없어" <<<"$OUT"; ok "lazygit: 요청하지 않으면 설치하지 않고 안내만 함" $?
+OUT=$(lg_plan 1 0.57.0); grep -q "apt install -y lazygit" <<<"$OUT"; ok "lazygit: --with-lazygit 이면 apt 로 설치 계획에 넣음" $?
+OUT=$(lg_plan 1 "(none)"); ! grep -q "\[dry-run\] sudo apt install" <<<"$OUT" && grep -q "apt 에 lazygit 이 없어" <<<"$OUT"; ok "lazygit: apt 에 없으면 건너뛰고 안내" $?
+
+# ---- tmux.conf: h/j/k/l 패널 이동 ----
+if command -v tmux >/dev/null 2>&1; then
+  S="pvtest$$"; tmux -L "$S" -f "$HERE/dotfiles/tmux.conf" new-session -d -s t 2>/dev/null
+  KEYS=$(tmux -L "$S" list-keys -T prefix 2>/dev/null)
+  [ "$(grep -c 'select-pane -[LDUR]' <<<"$KEYS")" -ge 4 ] && grep -q "last-window" <<<"$KEYS"; ok "tmux.conf: 접두키 뒤 h/j/k/l 로 패널 이동, 직전 창은 L" $?
+  tmux -L "$S" source-file "$HERE/dotfiles/tmux.conf" >/dev/null 2>&1; ok "tmux.conf: 다시 읽어도 오류 없음" $?
+  tmux -L "$S" kill-server 2>/dev/null
+else
+  echo "SKIP  tmux 가 없어 tmux.conf 시험을 건너뜁니다"
+fi
+
 echo; echo "TOTAL $((PASS+FAIL)), FAIL $FAIL"
 exit $FAIL

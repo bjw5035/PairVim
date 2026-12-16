@@ -6,7 +6,7 @@
 #   bash ~/pairvim-setup/install.sh              # 설치 (기존 설정이 있으면 옮길 목록을 보여 주고 확인)
 #   bash ~/pairvim-setup/install.sh --dry-run    # 아무것도 바꾸지 않고 계획만 출력
 #   bash ~/.config/nvim/install.sh --rollback    # 마지막 백업으로 되돌리기
-# 옵션: --yes(확인 생략) --dry-run --rollback --help
+# 옵션: --yes(확인 생략) --dry-run --rollback --with-lazygit(터미널 Git 화면 lazygit도 apt 로 설치) --help
 set -euo pipefail
 
 REPO_URL="https://github.com/bjw5035/PairVim.git"
@@ -20,6 +20,7 @@ SELF_DIR="$(cd "$(dirname "$SELF")" && pwd)"
 
 YES="${YES:-0}"
 DRY="${DRY:-0}"
+WITH_LAZYGIT="${WITH_LAZYGIT:-0}"   # 1 이면 lazygit 도 설치한다(--with-lazygit 옵션 또는 환경변수 WITH_LAZYGIT=1)
 
 # Node: Claude/Codex CLI 설치에 18 이상이 필요하다. 없거나 낮으면 sudo 없이 사용자 폴더(~/.local/node)에 설치한다.
 NODE_MAJOR="${NODE_MAJOR:-22}"                              # 받을 Node 메이저 버전(LTS)
@@ -176,6 +177,18 @@ install_apt_pkgs() {
   command -v curl >/dev/null 2>&1 || pkgs+=(curl)
   command -v rg >/dev/null 2>&1 || pkgs+=(ripgrep)
   { command -v fdfind >/dev/null 2>&1 || command -v fd >/dev/null 2>&1; } || pkgs+=(fd-find)
+  # lazygit: 있어야 <leader>gg(터미널 Git 화면)가 생긴다. 기본은 설치하지 않고, 요청했을 때만 apt 에 있으면 설치한다.
+  if ! command -v lazygit >/dev/null 2>&1; then
+    if [ "$WITH_LAZYGIT" = 1 ]; then
+      if apt-cache policy lazygit 2>/dev/null | grep -q 'Candidate: [^(]'; then
+        pkgs+=(lazygit)
+      else
+        echo "이 배포판 apt 에 lazygit 이 없어 건너뜁니다(https://github.com/jesseduffield/lazygit 에서 직접 설치)."
+      fi
+    else
+      echo "참고: lazygit 이 없어 <leader>gg 는 비활성입니다. 쓰려면 --with-lazygit 으로 다시 실행하거나 sudo apt install lazygit"
+    fi
+  fi
   if [ "${#pkgs[@]}" -gt 0 ]; then
     echo "설치할 패키지: ${pkgs[*]}"
     run sudo apt update
@@ -256,6 +269,7 @@ main() {
     case "$a" in
       --yes | -y) YES=1 ;;
       --dry-run) DRY=1 ;;
+      --with-lazygit) WITH_LAZYGIT=1 ;;
       --rollback) action=rollback ;;
       --help | -h) usage; exit 0 ;;
       *) echo "알 수 없는 옵션: $a" >&2; usage; exit 2 ;;

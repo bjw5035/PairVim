@@ -259,8 +259,23 @@ echo 'export PATH="$HOME/.npm-global/bin:$PATH"' >> ~/.zshrc   # bash면 ~/.bash
 
 `Space w` 그룹(분할/이동/창목록이 섞여있음)은 헷갈리니 그냥 안 쓰는 걸 추천.
 
+## AI 패널을 안전하게 쓰기
+
+Claude/Codex 패널은 내 권한으로 로컬 파일을 직접 읽고 고칩니다. 아래 세 가지를 지키세요.
+
+1. **Git으로 관리되는 폴더에서만 실행**합니다. 잘못 고쳐도 `git diff`·`git restore`로 되돌릴 수 있어야 합니다.
+2. **바뀐 내용(diff)을 직접 읽고 나서** 수락·커밋합니다. 편하다고 한꺼번에 승인하지 마세요.
+3. **프롬프트에 API 키·토큰·비밀번호를 붙여 넣지 않습니다.** `.env` 같은 파일이 든 폴더에서는 특히 조심하세요.
+
+## 내 PC에만 있는 설정(Git에 올리지 않음)
+
+- **프로젝트 목록(`Space f P`)**: 회사·개인 폴더 경로는 공개 저장소에 두지 않습니다. `lua/config/projects_local.example.lua`를 `projects_local.lua`로 복사해서 고치면 목록에 더해집니다(이 파일은 `.gitignore`에 있어 올라가지 않습니다). 파일이 없으면 "PairVim 설정" 한 줄만 나옵니다.
+- **lazygit(`Space g g`)**: `lazygit`이 설치돼 있을 때만 키가 생깁니다. 설치 스크립트는 기본으로 설치하지 않으며, `bash install.sh --with-lazygit`(또는 `sudo apt install lazygit`)을 쓰면 apt에 있는 경우 같이 설치합니다.
+- **tmux 패널 이동**: 접두키(`Ctrl+B`) 뒤 `h` `j` `k` `l`. 직전 창으로 가는 키는 `l` 대신 `L`입니다.
+
 ## 시험
 
-- `bash tests/test_install.sh` — 설치 스크립트 시험(nvim 불필요, 홈 폴더를 건드리지 않음)
+- `bash tests/test_install.sh` — 설치 스크립트 시험(nvim 불필요, 홈 폴더를 건드리지 않음). `bootstrap.sh --dry-run`이 아무것도 설치·받지 않는지, lazygit 선택 설치, `tmux.conf` 키도 확인한다
 - `nvim --headless -u NONE -l tests/test_pane_tabs.lua` — 창별 탭 단위 시험(플러그인 불필요)
+- `nvim --headless -u NONE -l tests/test_projects.lua` — 프로젝트 목록(개인 파일 합치기·잘못된 항목 건너뛰기·코드에 회사 경로 없음) 시험
 - `bash tests/test_e2e.sh` — 실제 nvim 을 가상 터미널에서 켜서 창 종류(파일·탐색기·Claude/셸 패널·분할) × 동작(분할·닫기·탭·창 이동·종료) 조합과 무작위 조합을 점검한다. 격리 폴더(`/tmp/pairvim-e2e`)에 플러그인을 설치해 쓰며 내 설정은 건드리지 않는다. 버그를 고칠 때는 여기에 재현 시나리오를 먼저 추가한다.

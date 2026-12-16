@@ -1,17 +1,26 @@
--- 자주 오가는 레포(인프라/argocd/PairVim 설정/Obsidian)를 등록해두고, 경로를 매번 타이핑하지 않고
--- 키 하나로 그 디렉토리로 cd + 파일 찾기를 바로 연다.
+-- 자주 오가는 레포를 등록해두고, 경로를 매번 타이핑하지 않고 키 하나로 그 디렉토리로 cd + 파일 찾기를 바로 연다.
 local M = {}
 
-local projects = {
+-- 공개 저장소에는 PairVim 설정 폴더만 둔다. 내 PC의 회사·개인 폴더는 Git에 올라가지 않는 개인 파일
+-- lua/config/projects_local.lua 에 적는다(예시: projects_local.example.lua). 파일이 없으면 이 한 줄만 쓴다.
+local DEFAULT = {
   { name = "PairVim 설정", path = "~/.config/nvim" },
-  { name = "GalaxyStore infra", path = "/mnt/c/GalaxyStore/infra" },
-  { name = "GalaxyStore argocd", path = "/mnt/c/GalaxyStore/argocd" },
-  { name = "ISSEP infra", path = "/mnt/c/GalaxyStore/ISSEP-infra" },
-  { name = "Obsidian 노트", path = "/mnt/c/Users/jw123.byun/Documents/Obsidian/obsidianNote" },
 }
 
+-- 기본 목록 + 개인 파일의 목록. 개인 파일이 없거나 형식이 틀려도 기본 목록은 그대로 쓴다(시험에서도 부른다).
+function M.list()
+  local out = vim.deepcopy(DEFAULT)
+  local ok, extra = pcall(require, "config.projects_local")
+  if ok and type(extra) == "table" then
+    for _, p in ipairs(extra) do
+      if type(p) == "table" and type(p.name) == "string" and type(p.path) == "string" then out[#out + 1] = p end
+    end
+  end
+  return out
+end
+
 function M.pick()
-  vim.ui.select(projects, {
+  vim.ui.select(M.list(), {
     prompt = "프로젝트로 이동",
     format_item = function(p) return p.name .. "  (" .. p.path .. ")" end,
   }, function(choice)

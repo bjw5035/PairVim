@@ -40,17 +40,31 @@ if [ "$asked" = 0 ] && [ "$assume_yes" = 0 ] && [ "$dry" = 0 ] && [ -t 0 ] && [ 
 fi
 [ "$with_pairvim" = 1 ] && args+=(--with-pairvim)
 
+# --dry-run 이면 git 설치·저장소 받기/업데이트도 하지 않고 계획만 출력한다("아무것도 바꾸지 않음").
 if ! command -v git >/dev/null 2>&1; then
   command -v apt >/dev/null 2>&1 || { echo "git 이 없고 apt 도 없습니다. git 을 직접 설치한 뒤 다시 실행하세요." >&2; exit 1; }
-  echo "git 이 없어 설치합니다(관리자 비밀번호를 물을 수 있습니다)."
-  $SUDO apt update
-  $SUDO apt install -y git
+  if [ "$dry" = 1 ]; then
+    echo "[dry-run] git 이 없어 설치합니다: $SUDO apt update && $SUDO apt install -y git"
+  else
+    echo "git 이 없어 설치합니다(관리자 비밀번호를 물을 수 있습니다)."
+    $SUDO apt update
+    $SUDO apt install -y git
+  fi
 fi
 
 if [ -d "$DIR/.git" ]; then
-  echo "저장소 업데이트: $DIR"
-  git -C "$DIR" pull --ff-only || echo "업데이트에 실패했지만(로컬 수정 등) 받아 둔 버전으로 계속합니다."
+  if [ "$dry" = 1 ]; then
+    echo "[dry-run] 저장소 업데이트: git -C $DIR pull --ff-only (실행하지 않음)"
+  else
+    echo "저장소 업데이트: $DIR"
+    git -C "$DIR" pull --ff-only || echo "업데이트에 실패했지만(로컬 수정 등) 받아 둔 버전으로 계속합니다."
+  fi
 else
+  if [ "$dry" = 1 ]; then
+    echo "[dry-run] 저장소 받기: git clone $REPO_URL $DIR (실행하지 않음)"
+    echo "== dry-run 끝: 아무것도 바꾸지 않았습니다. 저장소가 아직 없어서 터미널 환경 단계의 계획은 보여 줄 수 없습니다 =="
+    exit 0
+  fi
   echo "저장소 받기: $DIR"
   git clone "$REPO_URL" "$DIR"
 fi

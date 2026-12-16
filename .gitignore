@@ -8,3 +8,5 @@ foo.*
 data
 __pycache__/
 *.pyc
+# 개인 프로젝트 목록(회사·개인 경로가 들어갈 수 있어 Git에 올리지 않는다)
+lua/config/projects_local.lua
