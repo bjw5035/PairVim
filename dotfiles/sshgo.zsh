@@ -5,21 +5,15 @@ sshls() { alias | sed -n "s/^\([A-Za-z0-9_-]*\)='ssh .*/\1/p" | sort | grep -i -
 sshhosts() { grep -h "^Host " ~/.ssh/config ~/.ssh/config.d/internal 2>/dev/null | awk '{print $2}' | grep -v '\*' | sort -u | grep -i -- "${1:-.}"; }
 
 # sshgo 1단계 선택용 프로젝트별 bastion 그룹
-# (여기 나오는 이름은 ~/.ssh/config 의 Host 별명일 뿐, 실제 IP/서버 목록은 이 레포에 없음 - 머신마다 따로 둔다)
+# - 아래는 공개용 예시다. 키는 ~/.ssh/config 의 Host 별칭, 값은 화면에 보일 프로젝트(그룹) 이름이다.
+# - 실제 서버 별칭은 이 저장소에 두지 않는다. terminal-setup.sh 는 이 블록을 ~/.zshrc 에 "한 번 복사"하므로,
+#   내 PC 에서는 ~/.zshrc 안의 이 표를 실제 별칭으로 고쳐 쓴다(이미 적용된 PC 는 이 저장소를 고쳐도 바뀌지 않는다).
+# - 표에 없는 Host 는 "기타" 그룹으로 나온다.
 typeset -A SSHGO_PROJECT=(
-  prd_frankfurt_front             GalaxyStore
-  prd_ireland_front        GalaxyStore
-  kiro_bastion             GalaxyStore
-  stg_frankfurt_front              GalaxyStore
-  stg_ireland_front        GalaxyStore
-  prd_backoffice_jmp       GSNEXT
-  prd_backoffice_ops_jmp   GSNEXT
-  stg_backoffice_jmp       GSNEXT
-  stg_backoffice_ops_jmp   GSNEXT
-  issep_prd_appsroot       ISSEP
-  issep_stg_appsroot       ISSEP
+  example_bastion_1        ProjectA
+  example_bastion_2        ProjectB
 )
-typeset -a SSHGO_PROJECT_ORDER=(GalaxyStore GSNEXT ISSEP)
+typeset -a SSHGO_PROJECT_ORDER=(ProjectA ProjectB)
 
 # sshgo 내부에서 실제 접속할 때 쓰는 헬퍼: "비밀번호"/host-key 확인은 자동, OTP(Second Factor)부터는 직접 입력
 # - 비밀번호는 이 터미널 세션에서 처음 한 번만 물어보고 메모리(_SSHP_PW)에 유지, 디스크 저장 없음
@@ -157,10 +151,18 @@ sshgo() {
   done
 }
 
-# gitall: GalaxyStore 레포 3개 git pull origin main + 색 구분 + 요약
+# gitall: 등록한 레포들을 git pull origin main + 색 구분 + 요약
+# 쓰기 전에 ~/.zshrc 에(또는 환경변수로) 레포 목록을 적어 둔다. 경로는 GITALL_BASE 기준 상대 경로다.
+#   GITALL_BASE=$HOME/work
+#   GITALL_REPOS=(repo-a repo-b/sub)
 gitall() { local _t _e _l _r
-  local base=/mnt/c/GalaxyStore
-  local repos=($base/argocd $base/infra $base/ISSEP-infra/infra)
+  local base=${GITALL_BASE:-$HOME/work}
+  if (( ${#GITALL_REPOS[@]} == 0 )); then
+    print "gitall: GITALL_REPOS 가 비어 있습니다. 예) GITALL_REPOS=(repo-a repo-b)  (기준 폴더: $base, GITALL_BASE 로 바꿈)"
+    return 0
+  fi
+  local -a repos
+  repos=("${GITALL_REPOS[@]/#/$base/}")
   local d name
   local -a results
   for d in "${repos[@]}"; do

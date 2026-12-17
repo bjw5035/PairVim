@@ -237,5 +237,20 @@ else
   echo "SKIP  tmux 가 없어 tmux.conf 시험을 건너뜁니다"
 fi
 
+# ---- dotfiles/sshgo.zsh: 공개용 예시 표 + gitall 이 레포 목록을 환경에서 받음 ----
+if command -v zsh >/dev/null 2>&1; then
+  zsh -n "$HERE/dotfiles/sshgo.zsh"; ok "sshgo.zsh: zsh 문법 OK" $?
+  OUT=$(zsh -f -c "source '$HERE/dotfiles/sshgo.zsh'; print \${#SSHGO_PROJECT[@]} \${SSHGO_PROJECT[없는별칭]:-기타}" 2>&1)
+  [ "$OUT" = "2 기타" ]; ok "sshgo.zsh: 예시 표 2건, 표에 없는 Host 는 '기타'" $?
+  OUT=$(zsh -f -c "source '$HERE/dotfiles/sshgo.zsh'; gitall" 2>&1); RC=$?
+  [ "$RC" = 0 ] && grep -q "GITALL_REPOS 가 비어" <<<"$OUT"; ok "gitall: 목록이 없으면 안내만 하고 아무것도 하지 않음" $?
+  T=$(mktemp -d /tmp/pairvim-gitall.XXXXXX); mkdir -p "$T/ok" "$T/none"
+  git -C "$T/ok" init -q -b main 2>/dev/null; git -C "$T/ok" remote add origin "$T/ok" 2>/dev/null
+  OUT=$(GITALL_BASE="$T" zsh -f -c "GITALL_REPOS=(ok missing); source '$HERE/dotfiles/sshgo.zsh'; gitall" 2>&1)
+  grep -q "요약" <<<"$OUT" && grep -q "missing" <<<"$OUT"; ok "gitall: 목록의 레포를 기준 폴더에서 찾아 처리하고 요약을 냄" $?
+else
+  echo "SKIP  zsh 가 없어 sshgo.zsh 시험을 건너뜁니다"
+fi
+
 echo; echo "TOTAL $((PASS+FAIL)), FAIL $FAIL"
 exit $FAIL

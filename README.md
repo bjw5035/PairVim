@@ -271,6 +271,7 @@ Claude/Codex 패널은 내 권한으로 로컬 파일을 직접 읽고 고칩니
 
 - **프로젝트 목록(`Space f P`)**: 회사·개인 폴더 경로는 공개 저장소에 두지 않습니다. `lua/config/projects_local.example.lua`를 `projects_local.lua`로 복사해서 고치면 목록에 더해집니다(이 파일은 `.gitignore`에 있어 올라가지 않습니다). 파일이 없으면 "PairVim 설정" 한 줄만 나옵니다.
 - **lazygit(`Space g g`)**: `lazygit`이 설치돼 있을 때만 키가 생깁니다. 설치 스크립트는 기본으로 설치하지 않으며, `bash install.sh --with-lazygit`(또는 `sudo apt install lazygit`)을 쓰면 apt에 있는 경우 같이 설치합니다.
+- **`sshgo`·`gitall`**: 저장소의 `dotfiles/sshgo.zsh`에는 공개용 예시 표만 있습니다. `terminal-setup.sh`가 이 블록을 `~/.zshrc`에 한 번 복사하므로, 내 PC의 실제 서버 별칭 표(`SSHGO_PROJECT`)와 `gitall`의 레포 목록(`GITALL_REPOS`, 기준 폴더 `GITALL_BASE`)은 `~/.zshrc`에서 고쳐 씁니다. 이미 적용된 PC는 이 저장소가 바뀌어도 영향이 없습니다.
 - **tmux 패널 이동**: 접두키(`Ctrl+B`) 뒤 `h` `j` `k` `l`. 직전 창으로 가는 키는 `l` 대신 `L`입니다.
 
 ## 시험
