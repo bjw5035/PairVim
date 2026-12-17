@@ -170,10 +170,12 @@ nvim 안의 `:Pair` 명령도 같은 일을 합니다.
 | `:Pair check` | 새 커밋이 있는지만 확인(받지 않음) |
 | `:Pair status` / `:Pair log` | 상태 / 최근 커밋 |
 | `:Pair restore` | 플러그인을 잠금 파일에 맞춤(`:Lazy restore`) |
+| `:Pair terminal` | 터미널 설정(`terminal-setup.sh`: zsh 색, Windows Terminal 색·커서·단축키)을 nvim 안의 터미널 창에서 실행 |
 | `:Pair plugins` / `:Pair health` | 플러그인 화면(`:Lazy`) / 상태 점검 |
 
 - 이 PC 에서 설정 파일을 고쳤으면 업데이트를 **중단**하고 어떤 파일인지 알려 줍니다(`lazy-lock.json` 만 바뀐 경우는 되돌리고 진행할지 묻습니다).
 - 플러그인 버전은 저장소의 `lazy-lock.json` 이 정합니다. 각 PC 에서 `:Lazy update` 는 하지 않고, 올릴 때는 한 곳에서 업데이트·시험한 뒤 잠금 파일을 커밋합니다.
+- 이번에 받은 커밋에 `terminal-setup.sh` 변경이 있으면 업데이트가 끝난 뒤 **터미널 설정도 지금 적용할지** 묻습니다(Yes 를 고르면 그 스크립트를 터미널 창에서 실행). 나중에 하려면 `:Pair terminal`. 묻지 않으려면 init 에 `vim.g.pairvim_terminal_prompt = false`.
 - 터미널에서 직접 하려면: `git -C ~/.config/nvim pull --ff-only`
 
 `pairvim-rebrand.patch`가 바뀐 경우에만 다시 빌드: `rm ~/.local/bin/pairvim && bash ~/.config/nvim/build-pairvim.sh`

@@ -5,6 +5,7 @@
 --   :Pair log      최근 커밋
 --   :Pair restore  플러그인을 잠금 파일에 맞춤(:Lazy restore)
 --   :Pair plugins  플러그인 화면(:Lazy)    :Pair health  상태 점검
+--   :Pair terminal 터미널 설정(terminal-setup.sh)을 nvim 터미널 창에서 실행. update 로 이 스크립트가 바뀌었으면 끝난 뒤 적용할지 묻는다
 -- 시작 화면의 "PairVim 업데이트"(u)는 :Pair update 를 부른다. 시작할 때 새 커밋이 있는지 조용히 확인한다(네트워크가 안 되면 아무 말 없이 넘어감).
 local M = {}
 
@@ -83,13 +84,33 @@ function M.check(silent, cb)
   end)
 end
 
+-- 터미널 설정(zsh 색, Windows Terminal 색·커서·단축키)을 적용한다. terminal-setup.sh 를 nvim 안의 터미널 창에서 실행하므로
+-- 메뉴·비밀번호 입력도 그대로 쓸 수 있다. 이미 적용돼 있으면 "이미 적용됨"만 나오고 바뀌지 않는다. (:Pair terminal)
+function M.terminal_setup()
+  local script = cfg() .. "/terminal-setup.sh"
+  if not vim.uv.fs_stat(script) then notify("terminal-setup.sh 를 찾지 못했습니다: " .. script, vim.log.levels.WARN) return end
+  vim.cmd("botright 18split")
+  vim.cmd("terminal bash " .. vim.fn.fnameescape(script))
+  vim.cmd("startinsert")
+end
+
 -- applied=true(새 커밋을 받았을 때)만 재시작 확인창을 띄운다. 이미 최신이면 플러그인만 맞추고 조용히 끝낸다.
-local function finish(applied)
+-- term_changed=true(이번에 받은 커밋에 terminal-setup.sh 변경이 있음)면 터미널 설정도 적용할지 먼저 묻는다.
+-- 묻지 않으려면 init 에서 vim.g.pairvim_terminal_prompt = false.
+local function finish(applied, term_changed)
   local ok = pcall(vim.cmd, "Lazy! restore")
   if not ok then notify("플러그인 맞추기(:Lazy restore)에 실패했습니다. :Pair plugins 에서 확인하세요.", vim.log.levels.WARN) end
   M.behind = 0
   refresh_dash()
   if not applied then return end
+  if term_changed and vim.g.pairvim_terminal_prompt ~= false then
+    local t = vim.fn.confirm("터미널 설정(terminal-setup.sh)이 바뀌었습니다.\n지금 적용할까요? (zsh 색, Windows Terminal 색·커서·단축키)", "&Yes 지금 적용\n&No 나중에(:Pair terminal)", 1)
+    if t == 1 then
+      M.terminal_setup()
+      notify("터미널 설정이 끝나면 nvim 을 다시 시작하세요.")
+      return
+    end
+  end
   local ans = vim.fn.confirm("업데이트를 적용하려면 nvim 을 다시 시작해야 합니다.", "&Quit 지금 종료\n&Later 나중에", 2)
   if ans == 1 then vim.cmd("confirm qall") end
 end
@@ -112,15 +133,19 @@ function M.update()
             finish(false)
             return
           end
-          git({ "pull", "--ff-only", "--quiet" }, function(c3, _, e3)
-            if c3 ~= 0 then
-              notify("받지 못했습니다(--ff-only): " .. (e3 ~= "" and e3 or "로컬 커밋이 있어 갈라졌을 수 있습니다"), vim.log.levels.ERROR)
-              return
-            end
-            local lines = vim.split(log, "\n")
-            local shown = vim.list_slice(lines, 1, 8)
-            notify(("%d개 반영:\n%s%s"):format(#lines, table.concat(shown, "\n"), #lines > 8 and "\n…" or ""))
-            finish(true)
+          -- 받기 전에, 이번에 들어올 파일 중 terminal-setup.sh 가 있는지 본다.
+          git({ "diff", "--name-only", "HEAD..@{u}" }, function(_, names)
+            local term_changed = ("\n" .. names .. "\n"):find("\nterminal%-setup%.sh\n") ~= nil
+            git({ "pull", "--ff-only", "--quiet" }, function(c3, _, e3)
+              if c3 ~= 0 then
+                notify("받지 못했습니다(--ff-only): " .. (e3 ~= "" and e3 or "로컬 커밋이 있어 갈라졌을 수 있습니다"), vim.log.levels.ERROR)
+                return
+              end
+              local lines = vim.split(log, "\n")
+              local shown = vim.list_slice(lines, 1, 8)
+              notify(("%d개 반영:\n%s%s"):format(#lines, table.concat(shown, "\n"), #lines > 8 and "\n…" or ""))
+              finish(true, term_changed)
+            end)
           end)
         end)
       end)
@@ -163,16 +188,17 @@ local subs = {
   restore = function() vim.cmd("Lazy! restore") end,
   plugins = function() vim.cmd("Lazy") end,
   health = function() vim.cmd("checkhealth lazy") end,
+  terminal = function() M.terminal_setup() end,
 }
 
 function M.setup()
   vim.api.nvim_create_user_command("Pair", function(o)
     local f = subs[o.args ~= "" and o.args or "status"]
-    if f then f() else notify("알 수 없는 하위 명령: " .. o.args .. "  (update, check, status, log, restore, plugins, health)", vim.log.levels.WARN) end
+    if f then f() else notify("알 수 없는 하위 명령: " .. o.args .. "  (update, check, status, log, restore, plugins, health, terminal)", vim.log.levels.WARN) end
   end, {
     nargs = "?",
     complete = function() local r = vim.tbl_keys(subs); table.sort(r); return r end,
-    desc = "PairVim 관리 (update/check/status/log/restore/plugins/health)",
+    desc = "PairVim 관리 (update/check/status/log/restore/plugins/health/terminal)",
   })
   vim.api.nvim_create_user_command("PairUpdate", M.update, { desc = "PairVim 업데이트" })
   -- 시작 후 새 커밋이 있는지 조용히 확인
