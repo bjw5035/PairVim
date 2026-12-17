@@ -104,6 +104,11 @@ local function pairvim_highlights()
   -- 현재 줄 git blame: 기본이 너무 흐려서(Comment 톤) 잘 안 보인다 - 더 또렷한 회색으로.
   local blame_fg = (ok and type(pal) == "table" and pal.overlay2) or "#9399b2"
   set(0, "GitSignsCurrentLineBlame", { fg = blame_fg, italic = true })
+  -- 커서: 주황 네모(모든 모드). 글자는 어두운 색으로 겹쳐 보이게. 색을 바꾸려면 vim.g.pairvim_cursor_color = "#RRGGBB".
+  local cur = vim.g.pairvim_cursor_color or "#FF9E64"
+  set(0, "Cursor", { fg = "#1a1b26", bg = cur })
+  set(0, "lCursor", { fg = "#1a1b26", bg = cur })
+  set(0, "CursorIM", { fg = "#1a1b26", bg = cur })
 end
 vim.schedule(pairvim_highlights)
 vim.api.nvim_create_autocmd("ColorScheme", {
