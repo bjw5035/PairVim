@@ -405,7 +405,8 @@ WANT_DEFAULTS = {
     "font": {"face": "JetBrainsMono NF", "size": 11},
     "historySize": 50000,
     "padding": "6",
-    "cursorShape": "bar",
+    "cursorShape": "filledBox",
+    "cursorColor": "#FF9E64",
     "scrollbarState": "visible",
 }
 WANT_ROOT = {"copyOnSelect": True, "copyFormatting": "none", "useAcrylicInTabRow": False}
