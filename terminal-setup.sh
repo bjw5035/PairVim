@@ -45,6 +45,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXTRAS_START='# >>> terminal-setup: shell extras v1 >>>'
 SSHGO_START='# >>> terminal-setup: sshgo/gitall v1 >>>'
 PROMPT_START='# >>> terminal-setup: prompt colors v12 >>>'
+TMUX_AUTOSTART='# >>> terminal-setup: tmux autostart v1 >>>'
 DOT_LOG="$HOME/.terminal-setup.dotfiles.log"
 GNOME_BACKUP="$HOME/.terminal-setup.gnome-terminal.last-backup"
 GNOME_KB_BACKUP="$HOME/.terminal-setup.gnome-terminal-keybindings.last-backup"
@@ -552,6 +553,26 @@ EOF
   } >>"$ZSHRC"
 }
 
+# 터미널 창을 열면 바로 tmux 세션 안에 있게 해서, 분할·단축키(Ctrl+Alt+화살표 등)가
+# 매번 tmux 를 따로 치지 않아도 바로 된다(Windows Terminal 처럼). 이미 tmux 안이거나
+# 대화형이 아니면(스크립트, 다른 도구가 이 쉘을 실행하는 경우 등) 건드리지 않는다.
+apply_tmux_autostart() {
+  [ -f "$ZSHRC" ] || return 0
+  command -v tmux >/dev/null 2>&1 || { echo "tmux 가 없어 자동 시작은 건너뜁니다."; return 0; }
+  if grep -qF "$TMUX_AUTOSTART" "$ZSHRC"; then echo "tmux 자동 시작 이미 적용됨"; return 0; fi
+  echo "tmux 자동 시작 추가"
+  if [ "$DRY" = 1 ]; then echo "[dry-run] ~/.zshrc 끝에 tmux 자동 시작 블록 추가"; return 0; fi
+  {
+    cat <<'EOF'
+# >>> terminal-setup: tmux autostart v1 >>>
+if [[ -z "$TMUX" && -o interactive ]] && [ -t 0 ] && command -v tmux >/dev/null 2>&1; then
+  exec tmux new-session
+fi
+# <<< terminal-setup: tmux autostart <<<
+EOF
+  } >>"$ZSHRC"
+}
+
 # sshgo/gitall: 개인 SSH 접속 헬퍼 + 레포 일괄 pull 함수. 실제 서버 IP/상세 목록은 안 들어있고
 # (그건 머신마다 ~/.ssh/config 에 따로 두는 것), bastion 분류용 별명과 함수 코드만 들어있다.
 apply_sshgo() {
@@ -813,6 +834,7 @@ main() {
     if [ -n "$SCHEME_FILE" ]; then rm -f "$SCHEME_FILE"; fi
   fi
   apply_sshgo
+  apply_tmux_autostart
   ensure_eza
   setup_dotfiles
   change_default_shell
