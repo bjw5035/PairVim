@@ -21,7 +21,9 @@ return {
       -- 시작 화면이 아래로 밀려 내려갔다. (가로는 창이 좁아지면 가운데를 다시 잡는 것이 정상이다.)
       local DASH_HEIGHT = 23 -- 시작 화면 전체 줄 수(헤더 6 + 메뉴 11 + 빈 줄/시작 정보). 섹션을 바꾸면 이 값도 맞춘다.
       opts.dashboard.preset = opts.dashboard.preset or {}
-      opts.dashboard.preset.header = [[
+      -- 큰 글자 로고는 66칸 가까이 필요해서, 창을 나눠 좁아진 패널(탐색기 옆, AI 패널 옆 등)에서는
+      -- 오른쪽이 잘렸다. 폭이 모자라면 한 줄짜리 작은 로고로 대신 보여준다.
+      local BIG_HEADER = [[
           ██████╗  █████╗  ██╗ ██████╗  ██╗   ██╗ ██╗ ███╗   ███╗
           ██╔══██╗ ██╔══██╗ ██║ ██╔══██╗ ██║   ██║ ██║ ████╗ ████║
           ██████╔╝ ███████║ ██║ ██████╔╝ ██║   ██║ ██║ ██╔████╔██║
@@ -29,11 +31,17 @@ return {
           ██║      ██║  ██║ ██║ ██║  ██║  ╚████╔╝  ██║ ██║ ╚═╝ ██║
           ╚═╝      ╚═╝  ╚═╝ ╚═╝ ╚═╝  ╚═╝   ╚═══╝   ╚═╝ ╚═╝     ╚═╝
    ]]
+      local SMALL_HEADER = "⚡ PairVim\n"
+      local BIG_HEADER_WIDTH = 70
+      opts.dashboard.preset.header = BIG_HEADER
 
       -- 시작 화면 키 목록에 "PairVim 업데이트"(u)를 종료(q) 앞에 끼워 넣는다. 그릴 때마다 목록을 새로 만들어서
       -- 새 커밋 개수가 바뀌면 시작 화면을 닫았다 열지 않고 다시 그리기만 하면 반영된다.
       opts.dashboard.sections = {
-        { section = "header" },
+        function(self)
+          local wide = self._size.width >= BIG_HEADER_WIDTH
+          return { header = wide and BIG_HEADER or SMALL_HEADER, padding = wide and 2 or 1 }
+        end,
         {
           gap = 0, -- 메뉴 항목 사이 빈 줄 없음(시작 화면 높이를 줄여 낮은 터미널에서도 잘리지 않게)
           padding = 1,
@@ -41,9 +49,14 @@ return {
             -- 높이(height)가 실제로 바뀔 때만 다시 계산한다. 탐색기/AI 패널은 세로 분할(폭만 바뀜)이라
             -- 안 걸리고, F7 셸 패널(가로 분할)처럼 진짜 높이가 바뀌는 경우에는 다시 가운데를 잡는다.
             -- (높이가 그대로인데 매번 다시 계산하면 탐색기 토글만으로도 미세하게 흔들린다 - 그래서 캐싱한다)
-            if self._pairvim_height ~= self._size.height then
+            -- 작은 로고는 6줄 더 짧으니(헤더 7줄 + padding 1줄 vs 1줄 + padding 1줄 차이), 폭에 따라
+            -- 전체 높이 기준(DASH_HEIGHT)도 같이 보정한다.
+            local wide = self._size.width >= BIG_HEADER_WIDTH
+            local dash_height = wide and DASH_HEIGHT or (DASH_HEIGHT - 6)
+            if self._pairvim_height ~= self._size.height or self._pairvim_wide ~= wide then
               self._pairvim_height = self._size.height
-              self._pairvim_row = math.max(math.floor((self._size.height - DASH_HEIGHT) / 2), 0)
+              self._pairvim_wide = wide
+              self._pairvim_row = math.max(math.floor((self._size.height - dash_height) / 2), 0)
             end
             self.opts.row = self._pairvim_row
             local keys = vim.deepcopy(self.opts.preset.keys or {})
