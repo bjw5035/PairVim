@@ -4,6 +4,9 @@
 local EN_US = "1033"
 
 local function windows_localappdata()
+  if vim.fn.has("wsl") ~= 1 then
+    return nil
+  end
   local out = vim.fn.system({ "cmd.exe", "/c", "echo %LOCALAPPDATA%" })
   out = out:gsub("[\r\n]+$", "")
   if out == "" then
