@@ -47,6 +47,7 @@ SSHGO_START='# >>> terminal-setup: sshgo/gitall v1 >>>'
 PROMPT_START='# >>> terminal-setup: prompt colors v12 >>>'
 DOT_LOG="$HOME/.terminal-setup.dotfiles.log"
 GNOME_BACKUP="$HOME/.terminal-setup.gnome-terminal.last-backup"
+GNOME_KB_BACKUP="$HOME/.terminal-setup.gnome-terminal-keybindings.last-backup"
 DRY=0
 YES=0
 THEME_ON=1
@@ -609,6 +610,21 @@ apply_gnome_terminal() {
   if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "/run/user/$(id -u)/bus" ]; then
     echo "데스크탑 세션이 아니라(SSH 등) GNOME Terminal 색상은 건너뜁니다. 데스크탑 터미널에서 다시 실행하세요."; return 0
   fi
+  # tmux 의 Ctrl+PageUp/Down(창 전환)이 GNOME Terminal 자체의 기본 탭 전환 단축키와 똑같아서,
+  # GNOME Terminal 이 먼저 가로채 tmux 까지 못 간다. 탭 대신 tmux 창을 쓰므로 이 둘은 꺼둔다.
+  local kb="org.gnome.Terminal.Legacy.Keybindings:/org/gnome/terminal/legacy/keybindings/"
+  local kb_next; kb_next="$(gsettings get "$kb" next-tab 2>/dev/null)"
+  if [ "$kb_next" != "'disabled'" ]; then
+    echo "GNOME Terminal 탭 전환(Ctrl+PageUp/Down) 끔 — tmux 가 그 키를 받도록"
+    if [ "$DRY" != 1 ]; then
+      {
+        printf 'next-tab\t%s\n' "$kb_next"
+        printf 'prev-tab\t%s\n' "$(gsettings get "$kb" prev-tab 2>/dev/null)"
+      } >>"$GNOME_KB_BACKUP"
+      gsettings set "$kb" next-tab 'disabled'
+      gsettings set "$kb" prev-tab 'disabled'
+    fi
+  fi
   local uuid schema cur curcursor
   uuid="$(gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "'")"
   [ -n "$uuid" ] || { echo "GNOME Terminal 기본 프로필을 찾지 못해 건너뜁니다."; return 0; }
@@ -737,6 +753,14 @@ rollback() {
     while IFS=$'\t' read -r k v; do
       [ -n "$k" ] && [ -n "$v" ] && run gsettings set "$schema" "$k" "$v"
     done < <(grep -v '^uuid=' "$GNOME_BACKUP")
+  fi
+  # GNOME Terminal 탭 전환 단축키
+  if [ -f "$GNOME_KB_BACKUP" ] && command -v gsettings >/dev/null 2>&1; then
+    local kb="org.gnome.Terminal.Legacy.Keybindings:/org/gnome/terminal/legacy/keybindings/" k v
+    echo "GNOME Terminal 탭 전환 단축키를 되돌립니다."
+    while IFS=$'\t' read -r k v; do
+      [ -n "$k" ] && [ -n "$v" ] && run gsettings set "$kb" "$k" "$v"
+    done < <(tail -2 "$GNOME_KB_BACKUP")
   fi
 }
 
