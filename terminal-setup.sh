@@ -4,7 +4,7 @@
 # - 이미 Starship 등이 설정된 PC(회사 PC): ~/.zshrc 를 백업한 뒤 테마만 robbyrussell 로 바꾸고 Starship 초기화 줄은 주석 처리한다(Starship 은 지우지 않음).
 # - 색상 테마: ls 색상(LS_COLORS)을 Catppuccin Mocha 로 교체하고, WSL 이면 Windows Terminal 색상 스킴도 적용한다.
 #   입력한 명령어와 출력이 구분되도록 zsh-syntax-highlighting 과 프롬프트 앞 빈 줄도 넣는다.
-#   순수 Ubuntu 데스크탑이면 GNOME Terminal 색상과 JetBrainsMono Nerd Font 도 설정한다.
+#   순수 Ubuntu 데스크탑이면 GNOME Terminal(또는 Terminator) 색상과 JetBrainsMono Nerd Font 도 설정한다.
 # - 환경: 자주 쓰는 alias(vi/ls/win/gs)와 PATH, eza, tmux·vim 설정(dotfiles/), 기본 쉘을 zsh 로 변경.
 # 여러 번 실행해도 안전하다(이미 적용됐으면 건너뜀). 바꾸기 전에 항상 백업한다.
 #
@@ -47,6 +47,8 @@ SSHGO_START='# >>> terminal-setup: sshgo/gitall v1 >>>'
 PROMPT_START='# >>> terminal-setup: prompt colors v12 >>>'
 DOT_LOG="$HOME/.terminal-setup.dotfiles.log"
 GNOME_BACKUP="$HOME/.terminal-setup.gnome-terminal.last-backup"
+TERMINATOR_CONF="$HOME/.config/terminator/config"
+TERMINATOR_BACKUP_MARK="$HOME/.terminator-config.last-backup"
 DRY=0
 YES=0
 THEME_ON=1
@@ -646,6 +648,59 @@ PY
   echo "  완료. 이미 열려 있는 터미널 창에는 바로 반영됩니다. 터미널 프로필 설정에서 폰트를 'JetBrainsMono Nerd Font' 로 고르세요."
 }
 
+# 순수 Linux 에서 Terminator(GNOME Terminal 스키마가 없는 VTE 터미널) 를 쓰면 설정 파일(~/.config/terminator/config)의
+# 프로필 색상을 직접 고쳐 Catppuccin Mocha 로. 바꾸기 전 파일은 그대로 백업해 둔다.
+apply_terminator() {
+  is_wsl && return 0
+  [ -f "$TERMINATOR_CONF" ] || { echo "Terminator 설정 파일이 없어 건너뜁니다."; return 0; }
+  command -v python3 >/dev/null 2>&1 && python3 -I -c 'import configobj' >/dev/null 2>&1 ||
+    { echo "python3-configobj 가 없어 Terminator 색상은 건너뜁니다(설치: sudo apt install -y python3-configobj)."; return 0; }
+  local tbg="$BG" tfg='#CDD6F4' tpal='#45475A:#F38BA8:#A6E3A1:#F9E2AF:#89B4FA:#F5C2E7:#94E2D5:#BAC2DE:#585B70:#F38BA8:#A6E3A1:#F9E2AF:#89B4FA:#F5C2E7:#94E2D5:#A6ADC8'
+  if [ -n "$SCHEME_FILE" ]; then
+    local t
+    mapfile -t t < <(python3 -I - "$SCHEME_FILE" "$BG_SET" "$BG" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1], encoding="utf-8"))
+bg = sys.argv[3] if sys.argv[2] == "1" else s["background"]
+order = ["black","red","green","yellow","blue","purple","cyan","white",
+         "brightBlack","brightRed","brightGreen","brightYellow","brightBlue","brightPurple","brightCyan","brightWhite"]
+print(bg.upper()); print(s["foreground"].upper())
+print(":".join(s[k].upper() for k in order))
+PY
+)
+    tbg="${t[0]}"; tfg="${t[1]}"; tpal="${t[2]}"
+  fi
+  local cur
+  cur="$(python3 -I - "$TERMINATOR_CONF" <<'PY'
+import configobj, sys
+c = configobj.ConfigObj(sys.argv[1])
+profiles = c.get("profiles", {})
+vals = [p.get("background_color", "") for p in profiles.values()]
+print(vals[0] if vals else "")
+PY
+  )"
+  cur="$(printf '%s' "$cur" | tr 'a-f' 'A-F')"
+  if [ "$cur" = "$tbg" ]; then echo "Terminator 이미 같은 색상($tbg)"; return 0; fi
+  echo "Terminator 색상 설정(배경 $tbg)"
+  if [ "$DRY" = 1 ]; then echo "[dry-run] $TERMINATOR_CONF 의 모든 프로필에 배경/글자/팔레트 적용"; return 0; fi
+  local bak="$TERMINATOR_CONF.bak-$(date +%Y%m%d%H%M%S)"
+  cp -p "$TERMINATOR_CONF" "$bak"
+  echo "$bak" >"$TERMINATOR_BACKUP_MARK"
+  python3 -I - "$TERMINATOR_CONF" "$tbg" "$tfg" "$tpal" <<'PY'
+import configobj, sys
+path, bg, fg, pal = sys.argv[1:5]
+c = configobj.ConfigObj(path)
+profiles = c.get("profiles", {})
+for p in profiles.values():
+    p["background_color"] = bg
+    p["foreground_color"] = fg
+    p["palette"] = pal
+    p["use_system_font"] = False
+c.write()
+PY
+  echo "  완료. 열려 있는 Terminator 창은 새로 열어야 반영됩니다."
+}
+
 # JetBrainsMono Nerd Font(아이콘용). 순수 Linux 에서만 설치한다(WSL 은 Windows 쪽에 설치해야 함). 체크섬이 맞을 때만 설치한다.
 ensure_font() {
   if is_wsl; then
@@ -727,6 +782,12 @@ rollback() {
       [ -n "$k" ] && [ -n "$v" ] && run gsettings set "$schema" "$k" "$v"
     done < <(grep -v '^uuid=' "$GNOME_BACKUP")
   fi
+  # Terminator 색상
+  local tb; tb="$(cat "$TERMINATOR_BACKUP_MARK" 2>/dev/null || true)"
+  if [ -n "$tb" ] && [ -f "$tb" ]; then
+    echo "$tb 로 Terminator 설정을 되돌립니다."
+    run cp -p "$tb" "$TERMINATOR_CONF"
+  fi
 }
 
 main() {
@@ -773,6 +834,7 @@ main() {
     apply_windows_terminal
     ensure_im_select
     apply_gnome_terminal
+    apply_terminator
     ensure_font
     save_conf
     if [ -n "$SCHEME_FILE" ]; then rm -f "$SCHEME_FILE"; fi
