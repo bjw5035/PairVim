@@ -31,7 +31,13 @@ return {
           ██║      ██║  ██║ ██║ ██║  ██║  ╚████╔╝  ██║ ██║ ╚═╝ ██║
           ╚═╝      ╚═╝  ╚═╝ ╚═╝ ╚═╝  ╚═╝   ╚═══╝   ╚═╝ ╚═╝     ╚═╝
    ]]
-      local SMALL_HEADER = "⚡ PairVim\n"
+      -- 큰 로고와 같은 계열(박스드로잉) 폰트(figlet calvin_s)를 작게 쓴 버전. 큰 로고가
+      -- 그냥 통짜 텍스트로 축소되면 메뉴 글자 크기와 안 어울려 보여서, 비슷한 스타일을 유지한다.
+      local SMALL_HEADER = [[
+╔═╗┌─┐┬┬─┐╦  ╦┬┌┬┐
+╠═╝├─┤│├┬┘╚╗╔╝││││
+╩  ┴ ┴┴┴└─ ╚╝ ┴┴ ┴
+]]
       local BIG_HEADER_WIDTH = 70
       opts.dashboard.preset.header = BIG_HEADER
 
@@ -53,10 +59,10 @@ return {
             -- 높이(height)가 실제로 바뀔 때만 다시 계산한다. 탐색기/AI 패널은 세로 분할(폭만 바뀜)이라
             -- 안 걸리고, F7 셸 패널(가로 분할)처럼 진짜 높이가 바뀌는 경우에는 다시 가운데를 잡는다.
             -- (높이가 그대로인데 매번 다시 계산하면 탐색기 토글만으로도 미세하게 흔들린다 - 그래서 캐싱한다)
-            -- 작은 로고는 6줄 더 짧으니(헤더 7줄 + padding 1줄 vs 1줄 + padding 1줄 차이), 폭에 따라
+            -- 작은 로고는 4줄 더 짧으니(헤더 7줄+padding 2줄 vs 3줄+padding 1줄 차이), 폭에 따라
             -- 전체 높이 기준(DASH_HEIGHT)도 같이 보정한다.
             local wide = self._size.width >= BIG_HEADER_WIDTH
-            local dash_height = wide and DASH_HEIGHT or (DASH_HEIGHT - 6)
+            local dash_height = wide and DASH_HEIGHT or (DASH_HEIGHT - 4)
             if self._pairvim_height ~= self._size.height or self._pairvim_wide ~= wide then
               self._pairvim_height = self._size.height
               self._pairvim_wide = wide
