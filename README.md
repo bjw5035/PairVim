@@ -72,18 +72,17 @@ bash ~/pairvim-setup/terminal-setup.sh --rollback  # 백업으로 되돌리기
 | 프롬프트 | `robbyrussell` 모양(`➜  폴더 git:(브랜치) ✗`)에 테마 색을 입힘 |
 | 입력 구분 | zsh-syntax-highlighting(존재하는 명령 초록 굵게·옵션 주황·없는 명령 빨강)과 프롬프트 앞 빈 줄 |
 | `ls` | `eza`(아이콘·색상, apt에 있을 때) + alias, `ls` 색상(LS_COLORS)을 테마 색으로 |
-| 색상 테마 | WSL이면 Windows Terminal 색상 스킴(불투명 배경), 순수 Ubuntu면 GNOME Terminal 또는 Terminator 프로필 색 |
+| 색상 테마 | WSL이면 Windows Terminal 색상 스킴(불투명 배경), 순수 Ubuntu면 GNOME Terminal 프로필 색(배경/글자/팔레트/커서색) |
 | Windows Terminal 보기 설정 | WSL이면 글꼴(JetBrainsMono NF 11), 스크롤 기록 50000줄, 여백, 커서 모양, 선택하면 복사, **반투명(아크릴) 끄기**(탭 줄·프로필 포함 — 원격 데스크톱에서 스크롤이 끊기는 원인). 단축키(Ctrl+←↑↓→ 창 이동, Ctrl+Alt+→/↓ 창 분할, Ctrl+[ ] 탭 전환, Ctrl+C/V 복사·붙여넣기, Ctrl+W 창 닫기 등)도 같이 맞춤 — 목록에 있는 키만 바꾸고 나머지 기존 설정(프로필 목록 등)은 건드리지 않음 |
 | 폰트 | 순수 Ubuntu에서 JetBrainsMono Nerd Font 설치(체크섬 검증). WSL은 Windows에 직접 설치 |
 | 설정 파일 | `dotfiles/tmux.conf`, `dotfiles/vimrc`를 `~/.tmux.conf`, `~/.vimrc`로 복사 |
 
 - **옵션**: `--dry-run`, `--yes`(질문 모두 예), `--choose`(테마 메뉴 다시), `--scheme=dracula|nord|tokyonight|catppuccin`(메뉴 없이 지정, iTerm2-Color-Schemes 저장소의 스킴 이름도 가능), `--bg=#RRGGBB`(배경색만 지정, 기본 `#282828`), `--no-theme`, `--with-pairvim`, `--rollback`
 - 고른 테마와 배경은 `~/.terminal-setup.conf`에 저장돼 다음 실행에서 유지됩니다.
-- **백업**: `~/.zshrc.bak-<시각>`, `~/.tmux.conf.bak-<시각>`, Windows Terminal `settings.json.bak-<시각>`, Terminator `~/.config/terminator/config.bak-<시각>`. `--rollback`이 이 백업들로 되돌립니다.
-- **Terminator**: GNOME Terminal 스키마가 없는 환경(Terminator 등 다른 VTE 터미널)에서는 `~/.config/terminator/config`의 프로필 색상을 직접 고칩니다(`python3-configobj` 필요, 보통 Terminator 설치 시 같이 들어옵니다).
-- **아이콘이 네모로 보이면** 터미널 폰트를 Nerd Font(JetBrainsMono Nerd Font)로 지정하세요. 순수 Ubuntu는 터미널 프로필에서 글꼴을 직접 골라야 합니다.
+- **백업**: `~/.zshrc.bak-<시각>`, `~/.tmux.conf.bak-<시각>`, Windows Terminal `settings.json.bak-<시각>`. `--rollback`이 이 백업들로 되돌립니다.
+- **아이콘이 네모로 보이면** 터미널 폰트를 Nerd Font(JetBrainsMono Nerd Font)로 지정하세요. GNOME Terminal 프로필 설정은 스크립트가 자동으로 맞춥니다.
 - 이 저장소는 공개이므로 개인 서버 주소 같은 값은 넣지 않았습니다(필요한 alias는 `~/.zshrc`에 직접 추가).
-- apt 기반이라 macOS에서는 쓰지 않습니다. **시험한 범위**: WSL Ubuntu에서 실제 적용, 빈 홈 폴더에서 처음부터 설치, 순수 Ubuntu 데스크탑에서 Terminator 색 변경. **시험하지 못한 것**: 순수 Ubuntu 데스크탑의 GNOME Terminal 색 변경·비밀번호 입력창·기본 쉘 변경, PairVim 빌드까지 한 번에 도는 전체 흐름.
+- apt 기반이라 macOS에서는 쓰지 않습니다. **시험한 범위**: WSL Ubuntu에서 실제 적용, 빈 홈 폴더에서 처음부터 설치, 순수 Ubuntu 데스크탑에서 GNOME Terminal 색/커서색 변경. **시험하지 못한 것**: 비밀번호 입력창·기본 쉘 변경, PairVim 빌드까지 한 번에 도는 전체 흐름.
 
 ### 빠른 설치 (처음이든 기존 설정이 있든 같은 방법)
 
