@@ -39,6 +39,10 @@ return {
       -- 새 커밋 개수가 바뀌면 시작 화면을 닫았다 열지 않고 다시 그리기만 하면 반영된다.
       opts.dashboard.sections = {
         function(self)
+          -- 메뉴 줄(키 목록)은 opts.width(기본 60칸) 기준으로 폭을 계산해서, 창이 그보다 좁으면
+          -- 전체 줄이 왼쪽으로 화면 밖까지 밀려 나가 설명 글자(특히 한글 첫 글자)가 잘렸다.
+          -- 실제 창 폭을 넘지 않게 맞춰 준다(다른 섹션들도 같은 self.opts 를 보므로 여기서 한 번만).
+          self.opts.width = math.min(60, self._size.width)
           local wide = self._size.width >= BIG_HEADER_WIDTH
           return { header = wide and BIG_HEADER or SMALL_HEADER, padding = wide and 2 or 1 }
         end,
